@@ -31,6 +31,7 @@ from app.tools import (
     load_pricing,
     mark_invoice_paid,
     save_booking,
+    update_booking_status,
 )
 
 
@@ -115,32 +116,32 @@ def test_calculate_invoice_moving() -> None:
 
     # Calculate:
     # Base Service: 80
-    # Distance Charge: 12
+    # Distance Charge: 18 (10 km * 1.2 * 1.5 return half)
     # Workers: 70
     # Floor Charge: 30
     # Elevator Charge: 20
     # Fragile Item Charge: 25
-    # Subtotal = 80 + 12 + 70 + 30 + 20 + 25 = 237.0
-    # Discount (Student: 10%) = 23.70
-    # Tax (VAT: 19% of (237.0 - 23.70) = 213.3) = 40.527 -> 40.53
-    # Total = 213.30 + 40.53 = 253.83
+    # Subtotal = 80 + 18 + 70 + 30 + 20 + 25 = 243.0
+    # Discount (Student: 10%) = 24.30
+    # Tax (VAT: 19% of (243.0 - 24.30) = 218.70) = 41.553 -> 41.55
+    # Total = 218.70 + 41.55 = 260.25
 
     # Calculate without discount (default: None)
     calc_none = calculate_invoice(booking_id)
     assert calc_none["status"] == "success"
-    assert calc_none["subtotal"] == 237.0
+    assert calc_none["subtotal"] == 243.0
     assert calc_none["discount"] == 0.0
     assert calc_none["discount_type"] == "None"
 
     # Calculate with student discount explicitly
     calc = calculate_invoice(booking_id, discount_type="Student")
     assert calc["status"] == "success"
-    assert calc["subtotal"] == 237.0
-    assert calc["discount"] == 23.7
+    assert calc["subtotal"] == 243.0
+    assert calc["discount"] == 24.3
     assert calc["discount_type"] == "Student"
     assert calc["discount_percentage"] == 10.0
-    assert calc["tax"] == 40.53
-    assert calc["total"] == 253.83
+    assert calc["tax"] == 41.55
+    assert calc["total"] == 260.25
 
 
 def test_calculate_invoice_other_services() -> None:
@@ -215,6 +216,9 @@ def test_generate_and_retrieve_invoice() -> None:
     assert res["status"] == "success"
     booking_id = res["booking_id"]
 
+    # Mark as Completed
+    update_booking_status(booking_id, "Completed")
+
     # Generate invoice (Base: 90 + Emergency: 60 = 150, Student discount: 10%)
     gen = generate_invoice(booking_id, discount_type="Student")
     assert gen["status"] == "success"
@@ -224,7 +228,7 @@ def test_generate_and_retrieve_invoice() -> None:
     assert invoice["discount"] == 15.0
     assert invoice["discount_type"] == "Student"
     assert invoice["total"] == 160.65
-    assert invoice["payment_status"] == "Pending"
+    assert invoice["payment_status"] == "Unpaid"
 
     # Verify task_checklist invoice_generated was set to True
     b_res = get_booking(booking_id)
@@ -243,6 +247,7 @@ def test_generate_and_retrieve_invoice() -> None:
         },
     )
     assert res2["status"] == "success"
+    update_booking_status(res2["booking_id"], "Completed")
     gen2 = generate_invoice(res2["booking_id"])
     assert gen2["invoice"]["invoice_number"] == "INV-2026-00002"
     assert gen2["invoice"]["discount_type"] == "None"
@@ -289,6 +294,7 @@ def test_billing_agent_flow() -> None:
     )
     assert res["status"] == "success"
     booking_id = res["booking_id"]
+    update_booking_status(booking_id, "Completed")
 
     # Run agent flow to generate invoice
     session_service = InMemorySessionService()
@@ -330,7 +336,7 @@ def test_billing_agent_flow() -> None:
     assert "Plumbing" in response_text
     assert "Emergency Fee" in response_text
     assert "Student (10%)" in response_text
-    assert "Pending" in response_text
+    assert "Unpaid" in response_text
     assert "Berlin, Germany" in response_text
     assert "€160.65" in response_text
     assert "€150.00" in response_text
@@ -409,6 +415,7 @@ def test_immutable_invoice_snapshots(tmp_path) -> None:
     )
     assert res["status"] == "success"
     booking_id = res["booking_id"]
+    update_booking_status(booking_id, "Completed")
 
     # 2. Generate invoice
     gen = generate_invoice(booking_id, discount_type="Student")

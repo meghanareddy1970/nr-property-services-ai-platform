@@ -1,0 +1,82 @@
+<div class="card card-custom p-4 border-primary border-2 shadow-sm">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4 class="fw-bold text-dark mb-0"><i class="bi bi-calculator-fill text-primary me-2"></i>{{ t('instant_quote.result_title') }}</h4>
+        <span class="badge bg-primary fs-6">{{ service_type }}</span>
+    </div>
+
+    <!-- Google Maps Route Information Badge -->
+    {% if route_info %}
+    <div class="alert alert-primary py-2 px-3 mb-3 d-flex align-items-center justify-content-between small">
+        <div>
+            <i class="bi bi-map-fill text-primary me-2"></i>
+            <strong>Route Distance:</strong> {{ route_info.distance_text }}
+        </div>
+        <div>
+            <i class="bi bi-clock-history text-primary me-1"></i>
+            <strong>Est. Drive Time:</strong> {{ route_info.duration_text }}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Graceful Routing Error / Warning Banner -->
+    {% if routing_error %}
+    <div class="alert alert-warning py-2 px-3 mb-3 small" role="alert">
+        <i class="bi bi-exclamation-triangle-fill text-warning me-1"></i> {{ routing_error }}
+    </div>
+    {% endif %}
+
+    <div class="bg-light p-3 rounded mb-4">
+        <div class="d-flex justify-content-between py-1"><span>{{ t('instant_quote.base_fee') }}:</span><strong>€{{ "%.2f"|format(pricing.base_fee) }}</strong></div>
+        {% if pricing.labor_cost > 0 %}
+        <div class="d-flex justify-content-between py-1"><span>{{ t('instant_quote.workers_fee', workers=pricing.estimated_crew) }} ({{ pricing.estimated_duration_hours }} hrs):</span><strong>€{{ "%.2f"|format(pricing.labor_cost) }}</strong></div>
+        {% endif %}
+        {% if pricing.travel_cost > 0 %}
+        <div class="d-flex justify-content-between py-1"><span>{{ t('instant_quote.travel_charge') }}:</span><strong>€{{ "%.2f"|format(pricing.travel_cost) }}</strong></div>
+        {% endif %}
+        {% if pricing.extra_charges > 0 %}
+        <div class="d-flex justify-content-between py-1"><span>{{ t('instant_quote.scope_parameters') }}:</span><strong>€{{ "%.2f"|format(pricing.extra_charges) }}</strong></div>
+        {% endif %}
+
+        <hr class="my-2">
+        <div class="d-flex justify-content-between py-1"><span>{{ t('instant_quote.subtotal') }}:</span><span>€{{ "%.2f"|format(pricing.subtotal) }}</span></div>
+        {% if pricing.discount > 0 %}
+        <div class="d-flex justify-content-between py-1 text-danger"><span>{{ t('instant_quote.discount_label', type=pricing.discount_type) }}:</span><span>-€{{ "%.2f"|format(pricing.discount) }}</span></div>
+        {% endif %}
+        <div class="d-flex justify-content-between py-1"><span>{{ t('instant_quote.vat_label', pct=pricing.vat_percentage) }}:</span><span>€{{ "%.2f"|format(pricing.vat) }}</span></div>
+        
+        <hr class="my-2 border-primary">
+        <div class="d-flex justify-content-between py-2 align-items-center">
+            <span class="fs-5 fw-bold text-dark">{{ t('instant_quote.total') }}:</span>
+            <span class="fs-3 fw-bold text-primary">€{{ "%.2f"|format(pricing.total) }}</span>
+        </div>
+    </div>
+
+    <div class="alert alert-info py-2 small mb-4">
+        <i class="bi bi-info-circle me-1"></i>{{ t('home.expertise.subtitle') }}
+    </div>
+
+    <div class="row g-3">
+        <div class="col-md-6">
+            <form action="/instant-quote/book" method="POST">
+                <input type="hidden" name="customer_name" value="{{ form_data.customer_name }}">
+                <input type="hidden" name="phone_number" value="{{ form_data.phone_number }}">
+                <input type="hidden" name="email" value="{{ form_data.email }}">
+                <input type="hidden" name="service_type" value="{{ service_type }}">
+                <input type="hidden" name="preferred_date" value="{{ form_data.preferred_date }}">
+                <input type="hidden" name="additional_notes" value="{{ form_data.additional_notes }}">
+                <input type="hidden" name="details_json" value="{{ details_json }}">
+                
+                <button type="submit" class="btn btn-primary btn-lg w-100 fw-bold shadow-sm">
+                    <i class="bi bi-check-circle-fill me-2"></i>{{ t('instant_quote.book_now_button') }}
+                </button>
+            </form>
+        </div>
+
+        <div class="col-md-6">
+            <a href="{{ business_info.whatsapp_url }}?text={{ whatsapp_text | urlencode }}" 
+               target="_blank" class="btn btn-success btn-lg w-100 fw-bold shadow-sm">
+                <i class="bi bi-whatsapp me-2"></i>{{ t('contact.whatsapp_continue') }}
+            </a>
+        </div>
+    </div>
+</div>

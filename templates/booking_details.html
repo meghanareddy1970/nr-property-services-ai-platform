@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+
+{% block title %}Booking #{{ booking.id }} - Details & Management{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <a href="/bookings" class="text-decoration-none text-muted"><i class="bi bi-arrow-left me-1"></i>Back to Bookings</a>
+        <h2 class="fw-bold mb-1 mt-1">Booking #{{ booking.id }} Details</h2>
+        <span class="badge fs-6 {% if booking.status == 'Completed' %}bg-success{% elif booking.status == 'In Progress' %}bg-info text-dark{% elif booking.status == 'Confirmed' %}bg-primary{% else %}bg-warning text-dark{% endif %}">
+            Status: {{ booking.status }}
+        </span>
+    </div>
+
+    <!-- PDF Action Buttons -->
+    <div class="d-flex gap-2">
+        <form action="/bookings/{{ booking.id }}/pdf/quotation" method="POST" target="_blank">
+            <button type="submit" class="btn btn-outline-primary shadow-sm"><i class="bi bi-file-earmark-pdf me-1"></i>Generate Quote PDF</button>
+        </form>
+
+        {% if invoice %}
+        <form action="/bookings/{{ booking.id }}/pdf/invoice" method="POST" target="_blank">
+            <button type="submit" class="btn btn-outline-success shadow-sm"><i class="bi bi-file-earmark-pdf-fill me-1"></i>Generate Invoice PDF</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Left Column: Customer & Service Info -->
+    <div class="col-md-6">
+        <div class="card card-custom p-4 mb-4">
+            <h5 class="fw-bold mb-3"><i class="bi bi-person me-2 text-primary"></i>Customer Information</h5>
+            <table class="table table-borderless table-sm">
+                <tr><th width="35%">Customer Name:</th><td>{{ booking.customer_name }}</td></tr>
+                <tr><th>Phone Number:</th><td>{{ booking.phone_number }}</td></tr>
+                <tr><th>Email:</th><td>{{ booking.email or 'N/A' }}</td></tr>
+                <tr><th>Booking Status:</th><td><span class="badge {% if booking.status == 'Completed' %}bg-success{% elif booking.status == 'Confirmed' %}bg-primary{% elif booking.status == 'In Progress' %}bg-info text-dark{% else %}bg-warning text-dark{% endif %}">{{ booking.status }}</span></td></tr>
+                <tr><th>Invoice Status:</th><td>{% if invoice %}<span class="badge bg-info text-dark">Generated ({{ invoice.invoice_number }})</span>{% else %}<span class="badge bg-secondary">Not Generated</span>{% endif %}</td></tr>
+                <tr><th>Payment Status:</th><td>{% if booking.payment_status == 'Paid' %}<span class="badge bg-success">Paid</span>{% if booking.paid_at %} <small class="text-muted">({{ booking.paid_at }})</small>{% endif %}{% else %}<span class="badge bg-warning text-dark">Unpaid</span>{% endif %}</td></tr>
+            </table>
+        </div>
+
+        <div class="card card-custom p-4 mb-4">
+            <h5 class="fw-bold mb-3"><i class="bi bi-info-circle me-2 text-primary"></i>Service Details</h5>
+            <table class="table table-borderless table-sm">
+                <tr><th width="35%">Service Type:</th><td><span class="badge bg-light text-dark border">{{ booking.service_type }}</span></td></tr>
+                <tr><th>Preferred Date:</th><td>{{ booking.preferred_date }}</td></tr>
+                <tr><th>Additional Notes:</th><td>{{ booking.additional_notes or 'None' }}</td></tr>
+            </table>
+            <h6 class="fw-bold mt-2">Scope Details:</h6>
+            <pre class="bg-light p-2 rounded text-dark small mb-0">{{ booking.service_details | tojson(indent=2) }}</pre>
+        </div>
+    </div>
+
+    <!-- Right Column: Operations & Financials -->
+    <div class="col-md-6">
+        <!-- Operations Management Card -->
+        <div class="card card-custom p-4 mb-4">
+            <h5 class="fw-bold mb-3"><i class="bi bi-gear me-2 text-primary"></i>Operations Control</h5>
+            
+            <form action="/bookings/{{ booking.id }}/assign_workers" method="POST" class="mb-3">
+                <label class="form-label small fw-bold">Assigned Workers</label>
+                <div class="input-group">
+                    <input type="text" name="workers" class="form-control form-control-sm" placeholder="e.g. Worker A, Worker B" value="{{ booking.assigned_workers }}">
+                    <button type="submit" class="btn btn-sm btn-primary">Assign Workers</button>
+                </div>
+            </form>
+
+            <form action="/bookings/{{ booking.id }}/assign_vehicle" method="POST" class="mb-3">
+                <label class="form-label small fw-bold">Assigned Vehicle</label>
+                <div class="input-group">
+                    <input type="text" name="vehicle" class="form-control form-control-sm" placeholder="e.g. Van 101" value="{{ booking.assigned_vehicle }}">
+                    <button type="submit" class="btn btn-sm btn-primary">Assign Vehicle</button>
+                </div>
+            </form>
+
+            <form action="/bookings/{{ booking.id }}/update_status" method="POST" class="mb-3">
+                <label class="form-label small fw-bold">Update Job Status</label>
+                <div class="input-group">
+                    <select name="status" class="form-select form-select-sm">
+                        <option value="Pending" {% if booking.status == 'Pending' %}selected{% endif %}>Pending</option>
+                        <option value="Confirmed" {% if booking.status == 'Confirmed' %}selected{% endif %}>Confirmed</option>
+                        <option value="In Progress" {% if booking.status == 'In Progress' %}selected{% endif %}>In Progress</option>
+                        <option value="Completed" {% if booking.status == 'Completed' %}selected{% endif %}>Completed</option>
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-primary">Update Status</button>
+                </div>
+            </form>
+
+            <hr class="my-2">
+            <label class="form-label small fw-bold">Payment Action</label>
+            <div>
+                {% if not invoice %}
+                    {% if booking.status == 'Completed' %}
+                    <form action="/bookings/{{ booking.id }}/generate_invoice" method="POST">
+                        <button type="submit" class="btn btn-sm btn-outline-primary w-100"><i class="bi bi-receipt-cutoff me-1"></i>Generate Invoice First</button>
+                    </form>
+                    {% else %}
+                    <button class="btn btn-sm btn-secondary w-100" disabled><i class="bi bi-lock me-1"></i>Complete Booking to Invoice</button>
+                    {% endif %}
+                {% elif booking.payment_status == 'Paid' %}
+                <button class="btn btn-sm btn-success w-100" disabled><i class="bi bi-check-circle-fill me-1"></i>Paid</button>
+                {% else %}
+                <form action="/bookings/{{ booking.id }}/mark_paid" method="POST">
+                    <button type="submit" class="btn btn-sm btn-outline-success w-100"><i class="bi bi-currency-dollar me-1"></i>Mark as Paid</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Quotation & Billing Card -->
+        <div class="card card-custom p-4">
+            <h5 class="fw-bold mb-3"><i class="bi bi-receipt me-2 text-primary"></i>Quotation & Billing</h5>
+            
+            <div class="bg-light p-3 rounded mb-3">
+                <div class="d-flex justify-content-between"><span>Base Fee:</span><span>€{{ "%.2f"|format(quotation.pricing_breakdown.base_fee) }}</span></div>
+                <div class="d-flex justify-content-between"><span>Estimated Crew:</span><span>{{ quotation.pricing_breakdown.estimated_crew }} Workers</span></div>
+                <div class="d-flex justify-content-between"><span>Estimated Duration:</span><span>{{ quotation.pricing_breakdown.estimated_duration_hours }} Hours</span></div>
+                <div class="d-flex justify-content-between"><span>Labor Cost:</span><span>€{{ "%.2f"|format(quotation.pricing_breakdown.labor_cost) }}</span></div>
+                <div class="d-flex justify-content-between"><span>Travel Cost:</span><span>€{{ "%.2f"|format(quotation.pricing_breakdown.travel_cost) }}</span></div>
+                <div class="d-flex justify-content-between"><span>Subtotal:</span><span>€{{ "%.2f"|format(quotation.subtotal) }}</span></div>
+                <div class="d-flex justify-content-between text-danger"><span>Discount ({{ quotation.pricing_breakdown.discount_type }}):</span><span>-€{{ "%.2f"|format(quotation.discount) }}</span></div>
+                <div class="d-flex justify-content-between"><span>VAT ({{ quotation.pricing_breakdown.vat_percentage }}%):</span><span>€{{ "%.2f"|format(quotation.tax) }}</span></div>
+                <hr class="my-2">
+                <div class="d-flex justify-content-between fw-bold fs-5"><span>Total Estimate:</span><span class="text-primary">€{{ "%.2f"|format(quotation.total) }}</span></div>
+            </div>
+
+            <!-- Invoice Management -->
+            {% if invoice %}
+            <div class="alert alert-info mb-0">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <strong>Invoice #{{ invoice.invoice_number }}</strong><br>
+                        <small>Status: <span class="badge {% if invoice.payment_status == 'Paid' %}bg-success{% else %}bg-warning text-dark{% endif %}">{{ invoice.payment_status }}</span> | Due: {{ invoice.due_date_formatted }}</small>
+                    </div>
+                    {% if invoice.payment_status != 'Paid' %}
+                    <form action="/bookings/{{ booking.id }}/mark_paid" method="POST">
+                        <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-check-circle me-1"></i>Mark Paid</button>
+                    </form>
+                    {% else %}
+                    <button class="btn btn-sm btn-success" disabled><i class="bi bi-check-circle-fill me-1"></i>Paid</button>
+                    {% endif %}
+                </div>
+            </div>
+            {% elif booking.status == 'Completed' %}
+            <form action="/bookings/{{ booking.id }}/generate_invoice" method="POST">
+                <div class="input-group">
+                    <select name="discount_type" class="form-select form-select-sm">
+                        <option value="None">Discount: None</option>
+                        <option value="Student">Discount: Student (10%)</option>
+                        <option value="Family">Discount: Family (15%)</option>
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-success fw-bold"><i class="bi bi-receipt-cutoff me-1"></i>Generate Invoice</button>
+                </div>
+            </form>
+            {% else %}
+            <div class="alert alert-secondary mb-0 small text-muted">
+                <i class="bi bi-info-circle me-1"></i>Booking status is currently <strong>{{ booking.status }}</strong>. Update status to <strong>Completed</strong> to enable invoice generation.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -237,3 +237,22 @@ tools/a2a-inspector/
 # macOS
 .DS_Store
 
+# Local database
+bookings.db
+
+# Chroma vector database
+.chroma_db/
+
+# Generated PDFs
+generated_documents/
+
+# Temporary HTML debug files
+de.html
+en.html
+
+# macOS
+.AppleDouble
+.LSOverride
+
+# IDE
+.idea/

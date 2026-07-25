@@ -1,0 +1,56 @@
+"""Business Contact Settings Loader and Helper Utilities."""
+
+import json
+from pathlib import Path
+import re
+from typing import Any
+
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+def load_business_config(config_path: Path | None = None) -> dict[str, Any]:
+    """Loads business configuration settings from JSON file.
+
+    Defaults to project_root / business_config.json.
+    """
+    if config_path is None:
+        config_path = _PROJECT_ROOT / "business_config.json"
+
+    default_config = {
+        "business_name": "EverHome Experts",
+        "phone": "+49 1637023063",
+        "whatsapp": "+49 1637023063",
+        "email": "annapureddymeghana025@gmail.com",
+        "address": "Berlin, Germany",
+        "opening_hours": "Mon - Sat: 08:00 - 18:00",
+    }
+
+    if config_path.exists():
+        try:
+            with open(config_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                default_config.update(data)
+        except Exception:
+            pass
+
+    # Extract digits for WhatsApp wa.me link (remove +, spaces, hyphens)
+    wa_num = default_config.get("whatsapp", "")
+    wa_digits = re.sub(r"\D", "", wa_num)
+
+    # Extract digits for tel: link (keep leading + if present)
+    phone_num = default_config.get("phone", "")
+    phone_clean = re.sub(r"[^\d+]", "", phone_num)
+
+    default_config.update({
+        "whatsapp_digits": wa_digits,
+        "whatsapp_url": f"https://wa.me/{wa_digits}" if wa_digits else "#",
+        "phone_tel": f"tel:{phone_clean}" if phone_clean else "#",
+        "email_mailto": f"mailto:{default_config.get('email', '')}",
+    })
+
+    return default_config
+
+
+def get_business_config() -> dict[str, Any]:
+    """Convenience function returning processed business contact settings."""
+    return load_business_config()

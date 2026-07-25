@@ -135,14 +135,12 @@ def test_analytics_tools_populated_db() -> None:
     b1_res = save_booking(
         customer_name="Alice BI",
         phone_number="111-222-3333",
-        service_type="Moving",
+        service_type="Plumbing",
         preferred_date="2026-06-15",
         service_details={
-            "from_address": "Start Road 1",
-            "to_address": "End Ave 2",
-            "number_of_floors": 1,
-            "elevator_available": True,
-            "furniture_quantity": "small quantity",
+            "property_address": "Plumb Road 1",
+            "problem_description": "Leaky tap",
+            "emergency": True,
         },
     )
     b1_id = b1_res["booking_id"]
@@ -153,23 +151,21 @@ def test_analytics_tools_populated_db() -> None:
     inv1_num = inv1_res["invoice"]["invoice_number"]
     mark_invoice_paid(inv1_num)
 
-    # Booking 2: Moving (confirmed, no vehicle, unpaid invoice)
+    # Booking 2: Cleaning (confirmed, no vehicle, unpaid invoice)
     b2_res = save_booking(
         customer_name="Bob BI",
         phone_number="444-555-6666",
-        service_type="Moving",
+        service_type="Cleaning",
         preferred_date="2026-06-20",
         service_details={
-            "from_address": "Street Three 3",
-            "to_address": "Avenue Four 4",
-            "number_of_floors": 2,
-            "elevator_available": True,
-            "furniture_quantity": "medium quantity",
+            "property_address": "Street Three 3",
+            "property_size_sqm": 80,
+            "deep_cleaning": False,
         },
     )
     b2_id = b2_res["booking_id"]
     assign_workers(b2_id, "Worker B")
-    update_booking_status(b2_id, "Confirmed")
+    update_booking_status(b2_id, "Completed")
     generate_invoice(b2_id)
 
     # Booking 3: Plumbing (cancelled)
@@ -191,8 +187,8 @@ def test_analytics_tools_populated_db() -> None:
     summary = get_business_summary()
     assert summary["status"] == "success"
     assert summary["total_bookings"] == 3
-    assert summary["booking_status_counts"]["Completed"] == 1
-    assert summary["booking_status_counts"]["Confirmed"] == 1
+    assert summary["booking_status_counts"]["Completed"] == 2
+    assert summary["booking_status_counts"].get("Confirmed", 0) == 0
     assert summary["booking_status_counts"]["Cancelled"] == 1
     assert summary["total_invoices"] == 2
     assert summary["paid_invoices_count"] == 1
@@ -204,17 +200,17 @@ def test_analytics_tools_populated_db() -> None:
     rev = get_revenue_analytics()
     assert rev["status"] == "success"
     assert rev["total_revenue"] == summary["paid_revenue"]
-    assert "Moving" in rev["revenue_by_service"]
+    assert "Plumbing" in rev["revenue_by_service"]
     assert rev["average_invoice_value"] > 0.0
 
     # 4. Test get_service_analytics
     service = get_service_analytics()
     assert service["status"] == "success"
     assert service["total_bookings"] == 3
-    assert service["service_counts"]["Moving"] == 2
-    assert service["service_counts"]["Plumbing"] == 1
-    assert service["most_popular_service"] == "Moving"
-    assert service["least_requested_service"] == "Plumbing"
+    assert service["service_counts"]["Plumbing"] == 2
+    assert service["service_counts"]["Cleaning"] == 1
+    assert service["most_popular_service"] == "Plumbing"
+    assert service["least_requested_service"] == "Cleaning"
 
     # 5. Test get_operations_analytics
     ops = get_operations_analytics()
@@ -240,7 +236,7 @@ def test_analytics_tools_populated_db() -> None:
     # 7. Test get_business_kpis
     kpis = get_business_kpis()
     assert kpis["status"] == "success"
-    assert kpis["completion_rate_percentage"] == round((1 / 3) * 100, 2)
+    assert kpis["completion_rate_percentage"] == round((2 / 3) * 100, 2)
     assert kpis["cancellation_rate_percentage"] == round((1 / 3) * 100, 2)
     assert (
         kpis["payment_collection_rate_percentage"]
@@ -263,14 +259,12 @@ async def test_analytics_agent_flow() -> None:
     b_res = save_booking(
         customer_name="Alice Test",
         phone_number="111-222-3333",
-        service_type="Moving",
+        service_type="Plumbing",
         preferred_date="2026-06-15",
         service_details={
-            "from_address": "Start Road 1",
-            "to_address": "End Ave 2",
-            "number_of_floors": 1,
-            "elevator_available": True,
-            "furniture_quantity": "small quantity",
+            "property_address": "Plumb Road 1",
+            "problem_description": "Leaky tap",
+            "emergency": True,
         },
     )
     b_id = b_res["booking_id"]

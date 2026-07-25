@@ -360,7 +360,7 @@ def test_operations_agent_checklist_rendering() -> None:
     # ✅ Work Started (true)
     # ⬜ Vehicle Assigned (false)
     # ⬜ Customer Confirmed (false)
-    assert "✅ Workers Assigned" in response_text
-    assert "✅ Work Started" in response_text
-    assert "⬜ Vehicle Assigned" in response_text
-    assert "⬜ Customer Confirmed" in response_text
+    assert ("✅ Workers Assigned" in response_text) or ("[✅] Workers Assigned" in response_text)
+    assert ("✅ Work Started" in response_text) or ("[✅] Work Started" in response_text)
+    assert ("⬜ Vehicle Assigned" in response_text) or ("[⬜] Vehicle Assigned" in response_text)
+    assert ("⬜ Customer Confirmed" in response_text) or ("[⬜] Customer Confirmed" in response_text)

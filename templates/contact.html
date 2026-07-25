@@ -1,0 +1,95 @@
+{% extends "customer_base.html" %}
+
+{% block title %}{{ t('contact.page_title') }}{% endblock %}
+
+{% block content %}
+<div class="bg-light py-5 mb-5 border-bottom">
+    <div class="container text-center">
+        <h1 class="display-5 fw-bold text-dark">{{ t('contact.header_title') }}</h1>
+        <p class="lead text-muted max-w-2xl mx-auto">{{ t('contact.header_subtitle') }}</p>
+    </div>
+</div>
+
+<div class="container pb-5">
+    <div class="row g-5">
+        <!-- Contact Cards -->
+        <div class="col-lg-5">
+            <div class="card card-custom p-4 mb-4">
+                <div class="d-flex align-items-center mb-3">
+                    <div class="bg-success bg-opacity-10 p-3 rounded-circle text-success me-3">
+                        <i class="bi bi-whatsapp fs-3"></i>
+                    </div>
+                    <div>
+                        <h6 class="fw-bold mb-0">{{ t('contact.whatsapp') }}</h6>
+                        <small class="text-muted">{{ t('contact.whatsapp_sub') }}</small>
+                    </div>
+                </div>
+                <a href="{{ business_info.whatsapp_url }}?text=Hello%20EverHome%20Experts,%20I'd%20like%20to%20get%20in%20touch." 
+                   target="_blank" class="btn btn-success fw-bold w-100">
+                    <i class="bi bi-whatsapp me-2"></i>{{ t('contact.whatsapp_btn', phone=business_info.whatsapp) }}
+                </a>
+            </div>
+
+            <div class="card card-custom p-4 mb-4">
+                <div class="d-flex align-items-center mb-3">
+                    <div class="bg-primary bg-opacity-10 p-3 rounded-circle text-primary me-3">
+                        <i class="bi bi-telephone fs-3"></i>
+                    </div>
+                    <div>
+                        <h6 class="fw-bold mb-0">{{ t('contact.phone') }}</h6>
+                        <small class="text-muted">{{ business_info.opening_hours }}</small>
+                    </div>
+                </div>
+                <a href="{{ business_info.phone_tel }}" class="btn btn-primary fw-bold w-100">
+                    <i class="bi bi-telephone-fill me-2"></i>{{ t('home.cta.call', phone=business_info.phone) }}
+                </a>
+            </div>
+
+            <div class="card card-custom p-4">
+                <div class="d-flex align-items-center mb-3">
+                    <div class="bg-warning bg-opacity-10 p-3 rounded-circle text-warning me-3">
+                        <i class="bi bi-envelope fs-3"></i>
+                    </div>
+                    <div>
+                        <h6 class="fw-bold mb-0">{{ t('contact.email') }}</h6>
+                        <small class="text-muted">{{ t('contact.email_sub') }}</small>
+                    </div>
+                </div>
+                <a href="{{ business_info.email_mailto }}" class="btn btn-outline-dark fw-bold w-100">
+                    <i class="bi bi-envelope-fill me-2"></i>{{ business_info.email }}
+                </a>
+            </div>
+        </div>
+
+        <!-- Contact Form -->
+        <div class="col-lg-7">
+            <div class="card card-custom p-4">
+                <h4 class="fw-bold mb-3"><i class="bi bi-send text-primary me-2"></i>{{ t('contact.header_title') }}</h4>
+                <form action="/instant-quote" method="GET">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label font-weight-bold">{{ t('instant_quote.full_name') }}</label>
+                            <input type="text" class="form-control" placeholder="Jane Doe" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label font-weight-bold">{{ t('instant_quote.phone') }}</label>
+                            <input type="text" class="form-control" placeholder="+49 151 12345678" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label font-weight-bold">{{ t('instant_quote.email') }}</label>
+                        <input type="email" class="form-control" placeholder="jane@example.com" required>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label font-weight-bold">{{ t('instant_quote.problem_desc') }}</label>
+                        <textarea class="form-control" rows="4" placeholder="..." required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-brand btn-lg w-100 fw-bold shadow-sm">
+                        {{ t('instant_quote.calculate_button') }}
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

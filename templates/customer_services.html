@@ -1,0 +1,83 @@
+{% extends "customer_base.html" %}
+
+{% block title %}{{ t('services_page.page_title') }}{% endblock %}
+
+{% block content %}
+<div class="bg-light py-5 mb-5 border-bottom">
+    <div class="container text-center">
+        <h1 class="display-5 fw-bold text-dark">{{ t('services_page.header_title') }}</h1>
+        <p class="lead text-muted max-w-2xl mx-auto">{{ t('services_page.header_subtitle') }}</p>
+    </div>
+</div>
+
+<div class="container pb-5">
+    <!-- Moving Section -->
+    <div class="row align-items-center g-5 mb-5 py-4 border-bottom" id="moving">
+        <div class="col-lg-6">
+            <span class="badge bg-primary bg-opacity-10 text-primary px-3 py-2 rounded-pill fw-bold mb-2">{{ t('nav.services') }}</span>
+            <h2 class="fw-bold text-dark mb-3"><i class="bi bi-truck text-primary me-2"></i>{{ t('services_page.moving.title') }}</h2>
+            <p class="text-muted">{{ t('services_page.moving.desc') }}</p>
+            <ul class="list-unstyled text-secondary mb-4">
+                <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>{{ t('services_page.moving.feat1') }}</li>
+                <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>{{ t('services_page.moving.feat2') }}</li>
+                <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>{{ t('services_page.moving.feat3') }}</li>
+                <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>{{ t('services_page.moving.feat4') }}</li>
+            </ul>
+            <a href="/instant-quote?service=Moving" class="btn btn-primary fw-bold px-4"><i class="bi bi-lightning-charge me-1"></i>{{ t('home.services.moving_link') }}</a>
+        </div>
+        <div class="col-lg-6">
+            <div class="p-5 bg-white rounded-4 shadow-sm border text-center">
+                <i class="bi bi-box-seam text-primary display-1"></i>
+                <h5 class="fw-bold mt-3">{{ t('home.trust.fixed_pricing') }}</h5>
+                <p class="small text-muted mb-0">{{ t('services_page.header_subtitle') }}</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cleaning Section -->
+    <div class="row align-items-center g-5 mb-5 py-4 border-bottom" id="cleaning">
+        <div class="col-lg-6 order-lg-2">
+            <span class="badge bg-info bg-opacity-10 text-info px-3 py-2 rounded-pill fw-bold mb-2">{{ t('home.services.cleaning_title') }}</span>
+            <h2 class="fw-bold text-dark mb-3"><i class="bi bi-sparkles text-info me-2"></i>{{ t('services_page.cleaning.title') }}</h2>
+            <p class="text-muted">{{ t('services_page.cleaning.desc') }}</p>
+            <ul class="list-unstyled text-secondary mb-4">
+                <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>{{ t('services_page.cleaning.feat1') }}</li>
+                <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>{{ t('services_page.cleaning.feat2') }}</li>
+                <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>{{ t('services_page.cleaning.feat3') }}</li>
+                <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>{{ t('services_page.cleaning.feat4') }}</li>
+            </ul>
+            <a href="/instant-quote?service=Cleaning" class="btn btn-info fw-bold text-white px-4"><i class="bi bi-lightning-charge me-1"></i>{{ t('home.services.cleaning_link') }}</a>
+        </div>
+        <div class="col-lg-6 order-lg-1">
+            <div class="p-5 bg-white rounded-4 shadow-sm border text-center">
+                <i class="bi bi-stars text-info display-1"></i>
+                <h5 class="fw-bold mt-3">{{ t('home.services.cleaning_title') }}</h5>
+                <p class="small text-muted mb-0">{{ t('services_page.header_subtitle') }}</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Kitchen & Furniture Section -->
+    <div class="row align-items-center g-5 mb-5 py-4 border-bottom" id="kitchen">
+        <div class="col-lg-6">
+            <span class="badge bg-warning bg-opacity-10 text-warning px-3 py-2 rounded-pill fw-bold mb-2">{{ t('home.services.kitchen_title') }}</span>
+            <h2 class="fw-bold text-dark mb-3"><i class="bi bi-tools text-warning me-2"></i>{{ t('services_page.kitchen.title') }}</h2>
+            <p class="text-muted">{{ t('services_page.kitchen.desc') }}</p>
+            <ul class="list-unstyled text-secondary mb-4">
+                <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>{{ t('services_page.kitchen.feat1') }}</li>
+                <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>{{ t('services_page.kitchen.feat2') }}</li>
+                <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>{{ t('services_page.kitchen.feat3') }}</li>
+                <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>{{ t('services_page.kitchen.feat4') }}</li>
+            </ul>
+            <a href="/instant-quote?service=Furniture+Assembly" class="btn btn-warning fw-bold text-dark px-4"><i class="bi bi-lightning-charge me-1"></i>{{ t('home.services.kitchen_link') }}</a>
+        </div>
+        <div class="col-lg-6">
+            <div class="p-5 bg-white rounded-4 shadow-sm border text-center">
+                <i class="bi bi-hammer text-warning display-1"></i>
+                <h5 class="fw-bold mt-3">{{ t('about.val2_title') }}</h5>
+                <p class="small text-muted mb-0">{{ t('about.val2_desc') }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

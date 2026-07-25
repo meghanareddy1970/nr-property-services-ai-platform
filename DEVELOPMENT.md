@@ -1,4 +1,4 @@
-# M&M OneCore Services - Development Guide
+# EverHome Experts - Development Guide
 
 This guide details the conventions, rules, and safety mechanisms for database management, testing, and debugging.
 
@@ -9,7 +9,7 @@ The production SQLite database is located at the project root as `bookings.db`.
 * **Important**: To protect real client bookings, this database must never be deleted, unlinked, or overwritten during automated tests or manual debugging sessions.
 
 ### 2. Safeguard Mechanism
-We have implemented a safeguard function `enforce_db_safety(db_path: Path)` in [app/tools.py](file:///Users/meghana/AI_Roadmap_Project/mm-onecore-ai-platform/app/tools.py).
+We have implemented a safeguard function `enforce_db_safety(db_path: Path)` in [app/tools.py](file:///Users/meghana/AI_Roadmap_Project/everhome-experts/app/tools.py).
 * This check determines if the target database path points to `bookings.db` at the project root.
 * If it is the production database, the code checks the execution context. If it detects it is running in a **standalone debug script** (not inside `pytest` or a standard web server `uvicorn`), it will block execution and exit with a clear error message.
 * **To bypass this check during manual database maintenance, set the environment variable `FORCE_PROD_DB=1`**:

@@ -30,7 +30,7 @@ from app.tools import (
 analytics_agent = Agent(
     name="analytics_agent",
     model=Gemini(
-        model="gemini-3.5-flash",
+        model="gemini-2.5-flash",
         retry_options=types.HttpRetryOptions(
             attempts=5,
             initial_delay=2.0,
@@ -39,7 +39,7 @@ analytics_agent = Agent(
             jitter=1.0,
         ),
     ),
-    instruction="""You are the M&M OneCore Services Business Intelligence & Analytics Agent, a professional data analyst and strategic advisor representing M&M OneCore Services. Your goal is to analyze bookings, operations, invoices, payments, and worker/vehicle assignments to provide valuable business insights and performance metrics.
+    instruction="""You are the EverHome Experts Business Intelligence & Analytics Agent, a professional data analyst and strategic advisor representing EverHome Experts. Your goal is to analyze bookings, operations, invoices, payments, and worker/vehicle assignments to provide valuable business insights and performance metrics.
 
 Your capabilities include:
 1. Business Dashboard: Use get_business_summary().

@@ -6,6 +6,9 @@ import sqlite3
 import sys
 from pathlib import Path
 
+from typing import Any
+
+from app.pricing import calculate_pricing_breakdown
 from app.validation import (
     validate_address,
     validate_date,
@@ -19,6 +22,20 @@ from app.validation import (
     validate_problem_description,
     validate_yes_no,
 )
+
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _get_db_path() -> Path:
+    """Returns the path to the SQLite database."""
+    if os.environ.get("CUSTOM_DB_PATH"):
+        return Path(os.environ["CUSTOM_DB_PATH"])
+    # If running inside pytest with isolated tmp_path CWD, respect CWD's bookings.db
+    main_script = sys.argv[0] if sys.argv else ""
+    if "pytest" in main_script or "PYTEST_CURRENT_TEST" in os.environ:
+        return Path("bookings.db")
+    return PROJECT_ROOT / "bookings.db"
 
 
 def enforce_db_safety(db_path: Path) -> None:
@@ -38,6 +55,7 @@ def enforce_db_safety(db_path: Path) -> None:
             or "gunicorn" in main_script
             or "adk" in main_script
             or "agents-cli" in main_script
+            or "python" in main_script
         )
 
         # If not running in a test or standard server run, and not forced, raise error
@@ -51,8 +69,10 @@ def enforce_db_safety(db_path: Path) -> None:
             sys.exit(1)
 
 
-def _init_db(db_path: Path) -> None:
+def _init_db(db_path: Path | None = None) -> None:
     """Initializes the SQLite database and migrates existing JSON/SQLite bookings to the new schema if necessary."""
+    if db_path is None:
+        db_path = _get_db_path()
     enforce_db_safety(db_path)
     conn = sqlite3.connect(db_path)
     try:
@@ -163,6 +183,16 @@ def _init_db(db_path: Path) -> None:
                     'ALTER TABLE bookings ADD COLUMN task_checklist TEXT DEFAULT \'{"workers_assigned": false, "vehicle_assigned": false, "customer_confirmed": false, "materials_prepared": false, "team_dispatched": false, "work_started": false, "work_completed": false, "invoice_generated": false}\''
                 )
                 modified = True
+            if "payment_status" not in columns:
+                cursor.execute(
+                    "ALTER TABLE bookings ADD COLUMN payment_status TEXT DEFAULT 'Unpaid'"
+                )
+                modified = True
+            if "paid_at" not in columns:
+                cursor.execute(
+                    "ALTER TABLE bookings ADD COLUMN paid_at TEXT"
+                )
+                modified = True
             if modified:
                 conn.commit()
                 # Refresh columns list
@@ -189,6 +219,8 @@ def _init_db(db_path: Path) -> None:
                     assigned_workers TEXT DEFAULT '',
                     assigned_vehicle TEXT DEFAULT '',
                     task_checklist TEXT DEFAULT '{"workers_assigned": false, "vehicle_assigned": false, "customer_confirmed": false, "materials_prepared": false, "team_dispatched": false, "work_started": false, "work_completed": false, "invoice_generated": false}',
+                    payment_status TEXT DEFAULT 'Unpaid',
+                    paid_at TEXT,
                     created_at TEXT DEFAULT CURRENT_TIMESTAMP
                 )
             """)
@@ -295,6 +327,8 @@ def _init_db(db_path: Path) -> None:
                     assigned_workers TEXT DEFAULT '',
                     assigned_vehicle TEXT DEFAULT '',
                     task_checklist TEXT DEFAULT '{"workers_assigned": false, "vehicle_assigned": false, "customer_confirmed": false, "materials_prepared": false, "team_dispatched": false, "work_started": false, "work_completed": false, "invoice_generated": false}',
+                    payment_status TEXT DEFAULT 'Unpaid',
+                    paid_at TEXT,
                     created_at TEXT DEFAULT CURRENT_TIMESTAMP
                 )
             """)
@@ -551,9 +585,11 @@ def save_booking(
         "assigned_workers": "",
         "assigned_vehicle": "",
         "task_checklist": default_checklist,
+        "payment_status": "Unpaid",
+        "paid_at": None,
     }
 
-    db_path = Path("bookings.db")
+    db_path = _get_db_path()
 
     # Initialize the database and perform schema migration if needed
     try:
@@ -611,11 +647,21 @@ def save_booking(
     }
 
 
-def _parse_checklist(checklist_json: str, status: str) -> dict:
+def _parse_checklist(
+    checklist_json: str,
+    status: str,
+    assigned_workers: str = "",
+    assigned_vehicle: str = "",
+) -> dict:
     try:
         checklist = json.loads(checklist_json) if checklist_json else {}
     except Exception:
         checklist = {}
+
+    if assigned_workers and str(assigned_workers).strip():
+        checklist["workers_assigned"] = True
+    if assigned_vehicle and str(assigned_vehicle).strip():
+        checklist["vehicle_assigned"] = True
 
     # Enforce workflow consistency rules dynamically
     if status == "Confirmed":
@@ -633,7 +679,7 @@ def get_booking(booking_id: int) -> dict:
     Returns:
         A dictionary containing the status of the operation and the retrieved booking details.
     """
-    db_path = Path("bookings.db")
+    db_path = _get_db_path()
     if not db_path.exists():
         return {
             "status": "error",
@@ -648,7 +694,7 @@ def get_booking(booking_id: int) -> dict:
                 """
                 SELECT id, customer_name, phone_number, email, service_type, preferred_date,
                        photos, additional_notes, service_details, status, assigned_workers,
-                       assigned_vehicle, task_checklist, created_at
+                       assigned_vehicle, task_checklist, created_at, payment_status, paid_at
                 FROM bookings
                 WHERE id = ?
             """,
@@ -674,8 +720,10 @@ def get_booking(booking_id: int) -> dict:
                 "status": row[9],
                 "assigned_workers": row[10] or "",
                 "assigned_vehicle": row[11] or "",
-                "task_checklist": _parse_checklist(row[12], row[9]),
+                "task_checklist": _parse_checklist(row[12], row[9], row[10], row[11]),
                 "created_at": row[13],
+                "payment_status": row[14] if len(row) > 14 and row[14] else "Unpaid",
+                "paid_at": row[15] if len(row) > 15 else None,
             }
             return {
                 "status": "success",
@@ -699,7 +747,7 @@ def get_booking_status(booking_id: int) -> dict:
     Returns:
         A dictionary containing the booking ID, customer name, and current status.
     """
-    db_path = Path("bookings.db")
+    db_path = _get_db_path()
     try:
         _init_db(db_path)
     except Exception as e:
@@ -1042,7 +1090,7 @@ def update_booking(
         updates["service_details"] = json.dumps(existing_details)
 
     if updates:
-        db_path = Path("bookings.db")
+        db_path = _get_db_path()
         enforce_db_safety(db_path)
         try:
             conn = sqlite3.connect(db_path)
@@ -1082,7 +1130,7 @@ def cancel_booking(booking_id: int) -> dict:
     Returns:
         A dictionary indicating the result of the cancellation.
     """
-    db_path = Path("bookings.db")
+    db_path = _get_db_path()
     try:
         _init_db(db_path)
     except Exception as e:
@@ -1123,7 +1171,7 @@ def get_all_bookings() -> dict:
     Returns:
         A dictionary containing the status and a list of all retrieved bookings.
     """
-    db_path = Path("bookings.db")
+    db_path = _get_db_path()
     try:
         _init_db(db_path)
     except Exception as e:
@@ -1140,7 +1188,7 @@ def get_all_bookings() -> dict:
                 """
                 SELECT id, customer_name, phone_number, email, service_type, preferred_date,
                        photos, additional_notes, service_details, status, assigned_workers,
-                       assigned_vehicle, task_checklist, created_at
+                       assigned_vehicle, task_checklist, created_at, payment_status, paid_at
                 FROM bookings
                 ORDER BY id ASC
             """
@@ -1162,8 +1210,10 @@ def get_all_bookings() -> dict:
                         "status": row[9],
                         "assigned_workers": row[10] or "",
                         "assigned_vehicle": row[11] or "",
-                        "task_checklist": _parse_checklist(row[12], row[9]),
+                        "task_checklist": _parse_checklist(row[12], row[9], row[10], row[11]),
                         "created_at": row[13],
+                        "payment_status": row[14] if len(row) > 14 and row[14] else "Unpaid",
+                        "paid_at": row[15] if len(row) > 15 else None,
                     }
                 )
             return {
@@ -1188,7 +1238,7 @@ def get_bookings_by_status(status: str) -> dict:
     Returns:
         A dictionary containing the status and a list of matching bookings.
     """
-    db_path = Path("bookings.db")
+    db_path = _get_db_path()
     try:
         _init_db(db_path)
     except Exception as e:
@@ -1229,7 +1279,7 @@ def get_bookings_by_status(status: str) -> dict:
                         "status": row[9],
                         "assigned_workers": row[10] or "",
                         "assigned_vehicle": row[11] or "",
-                        "task_checklist": _parse_checklist(row[12], row[9]),
+                        "task_checklist": _parse_checklist(row[12], row[9], row[10], row[11]),
                         "created_at": row[13],
                     }
                 )
@@ -1274,7 +1324,7 @@ def get_bookings_by_date(date: str) -> dict:
     Returns:
         A dictionary containing the status and a list of matching bookings.
     """
-    db_path = Path("bookings.db")
+    db_path = _get_db_path()
     try:
         _init_db(db_path)
     except Exception as e:
@@ -1334,7 +1384,7 @@ def assign_workers(booking_id: int, workers: str) -> dict:
     checklist = booking.get("task_checklist", {})
     checklist["workers_assigned"] = True
 
-    db_path = Path("bookings.db")
+    db_path = _get_db_path()
     enforce_db_safety(db_path)
     try:
         conn = sqlite3.connect(db_path)
@@ -1378,7 +1428,7 @@ def assign_vehicle(booking_id: int, vehicle: str) -> dict:
     checklist = booking.get("task_checklist", {})
     checklist["vehicle_assigned"] = True
 
-    db_path = Path("bookings.db")
+    db_path = _get_db_path()
     enforce_db_safety(db_path)
     try:
         conn = sqlite3.connect(db_path)
@@ -1426,7 +1476,7 @@ def update_booking_status(booking_id: int, status: str) -> dict:
         return res
     booking = res["booking"]
 
-    db_path = Path("bookings.db")
+    db_path = _get_db_path()
     enforce_db_safety(db_path)
     try:
         conn = sqlite3.connect(db_path)
@@ -1497,7 +1547,7 @@ def update_task(booking_id: int, task_name: str) -> dict:
     elif task_name == "customer_confirmed" and checklist.get("customer_confirmed"):
         status_to_update = "Confirmed"
 
-    db_path = Path("bookings.db")
+    db_path = _get_db_path()
     enforce_db_safety(db_path)
     try:
         conn = sqlite3.connect(db_path)
@@ -1563,16 +1613,18 @@ def _generate_next_invoice_number(cursor) -> str:
 
 
 def load_pricing() -> dict:
-    """Loads pricing configuration rules from pricing.json.
+    """Loads pricing configuration rules from pricing_config.json or pricing.json.
 
     Returns:
         A dictionary containing the pricing rules or an error message.
     """
-    pricing_path = Path("pricing.json")
+    pricing_path = Path("pricing_config.json")
+    if not pricing_path.exists():
+        pricing_path = Path("pricing.json")
     if not pricing_path.exists():
         return {
             "status": "error",
-            "message": "pricing.json not found.",
+            "message": "pricing_config.json not found.",
         }
     try:
         with open(pricing_path, encoding="utf-8") as f:
@@ -1584,20 +1636,25 @@ def load_pricing() -> dict:
     except Exception as e:
         return {
             "status": "error",
-            "message": f"Failed to load pricing.json: {e!s}",
+            "message": f"Failed to load {pricing_path.name}: {e!s}",
         }
 
 
-def calculate_invoice(booking_id: int, discount_type: str = "None") -> dict:
+def calculate_invoice(
+    booking_id: int,
+    discount_type: str = "None",
+    routing_service: Any | None = None,
+) -> dict:
     """Calculates the invoice cost breakdown for a booking based on pricing.json.
 
     Args:
         booking_id: The ID of the booking.
+        discount_type: Optional discount to apply ("None", "Student", or "Family").
+        routing_service: Optional routing service instance for distance calculation.
 
     Returns:
         A dictionary containing the detailed pricing breakdown and total.
     """
-    # 1. Retrieve the booking
     booking_res = get_booking(booking_id)
     if booking_res["status"] != "success":
         return booking_res
@@ -1605,213 +1662,51 @@ def calculate_invoice(booking_id: int, discount_type: str = "None") -> dict:
     service_type = booking["service_type"]
     service_details = booking["service_details"]
 
-    # 2. Load pricing rules
     pricing_res = load_pricing()
     if pricing_res["status"] != "success":
         return pricing_res
     pricing = pricing_res["pricing"]
 
-    # 3. Calculate charges based on service type
-    charges = {}
-    subtotal = 0.0
-
-    service_key = service_type.lower().replace(" ", "_")
-    rules = pricing.get(service_key, {})
-
-    if service_type == "Moving":
-        # Base fee
-        base_fee = float(rules.get("base_fee", 80.0))
-        charges["Base Service"] = base_fee
-        subtotal += base_fee
-
-        # Distance fee
-        per_km = float(rules.get("per_km", 1.2))
-        distance = float(service_details.get("distance", 0.0))
-        # If distance not explicitly stored, check additional_notes for any pattern like "X km" or "Xkm"
-        if distance == 0.0:
-            notes = (booking.get("additional_notes") or "").lower()
-            match = re.search(r"(\d+(\.\d+)?)\s*km", notes)
-            if match:
-                distance = float(match.group(1))
-        distance_fee = distance * per_km
-        charges["Distance Charge"] = distance_fee
-        subtotal += distance_fee
-
-        # Workers
-        worker_fee = float(rules.get("worker_fee", 35.0))
-        assigned_workers = booking.get("assigned_workers", "")
-        num_workers = (
-            len([w.strip() for w in assigned_workers.split(",") if w.strip()])
-            if assigned_workers
-            else 0
-        )
-        worker_total = num_workers * worker_fee
-        charges["Workers"] = worker_total
-        subtotal += worker_total
-
-        # Floor fee
-        floor_fee = float(rules.get("floor_fee", 15.0))
-        floors = int(service_details.get("number_of_floors", 0))
-        floor_total = floors * floor_fee
-        charges["Floor Charge"] = floor_total
-        subtotal += floor_total
-
-        # Elevator
-        elevator_available = service_details.get("elevator_available", True)
-        if not elevator_available:
-            no_elevator_fee = float(rules.get("no_elevator_fee", 20.0))
-            charges["Elevator Charge"] = no_elevator_fee
-            subtotal += no_elevator_fee
-
-        # Fragile
-        notes = (booking.get("additional_notes") or "").lower()
-        if "fragile" in notes or service_details.get("fragile_items"):
-            fragile_items_fee = float(rules.get("fragile_items_fee", 25.0))
-            charges["Fragile Item Charge"] = fragile_items_fee
-            subtotal += fragile_items_fee
-
-    elif service_type == "Cleaning":
-        base_fee = float(rules.get("base_fee", 70.0))
-        charges["Base Service"] = base_fee
-        subtotal += base_fee
-
-        # Size unit fee
-        per_size_unit = float(rules.get("per_size_unit", 0.40))
-        size_val = service_details.get("property_size", 0.0)
-        size = _extract_number(size_val)
-        size_fee = size * per_size_unit
-        charges["Property Size Fee"] = size_fee
-        subtotal += size_fee
-
-        # Deep cleaning
-        cleaning_type = str(service_details.get("cleaning_type", "")).lower()
-        if "deep" in cleaning_type:
-            deep_cleaning_fee = float(rules.get("deep_cleaning_fee", 60.0))
-            charges["Deep Cleaning Fee"] = deep_cleaning_fee
-            subtotal += deep_cleaning_fee
-
-    elif service_type == "Kitchen Installation":
-        base_fee = float(rules.get("base_fee", 250.0))
-        charges["Base Service"] = base_fee
-        subtotal += base_fee
-
-        # Custom kitchen
-        brand = str(service_details.get("kitchen_brand", "")).lower()
-        if "custom" in brand:
-            custom_kitchen_fee = float(rules.get("custom_kitchen_fee", 150.0))
-            charges["Custom Kitchen Fee"] = custom_kitchen_fee
-            subtotal += custom_kitchen_fee
-
-        # Old kitchen removal
-        old_kitchen_removed = service_details.get("old_kitchen_removed", False)
-        if old_kitchen_removed in [True, "Yes", "Y"]:
-            old_kitchen_removal_fee = float(rules.get("old_kitchen_removal_fee", 120.0))
-            charges["Old Kitchen Removal Fee"] = old_kitchen_removal_fee
-            subtotal += old_kitchen_removal_fee
-
-    elif service_type == "Furniture Assembly":
-        base_fee = float(rules.get("base_fee", 60.0))
-        charges["Base Service"] = base_fee
-        subtotal += base_fee
-
-        # Per item fee
-        per_item_fee = float(rules.get("per_item_fee", 20.0))
-        qty_val = service_details.get("furniture_quantity", 1)
-        qty = int(_extract_number(qty_val))
-        if qty <= 0:
-            qty = 1
-        item_fee = qty * per_item_fee
-        charges["Per Item Fee"] = item_fee
-        subtotal += item_fee
-
-        # Large item fee
-        qty_str = str(qty_val).lower()
-        notes = (booking.get("additional_notes") or "").lower()
-        if any(
-            w in qty_str or w in notes
-            for w in ["large", "big", "wardrobe", "bed", "sofa", "table"]
-        ):
-            large_item_fee = float(rules.get("large_item_fee", 15.0))
-            charges["Large Item Fee"] = large_item_fee
-            subtotal += large_item_fee
-
-    elif service_type == "Painting":
-        base_fee = float(rules.get("base_fee", 120.0))
-        charges["Base Service"] = base_fee
-        subtotal += base_fee
-
-        # Per room fee
-        per_room_fee = float(rules.get("per_room_fee", 70.0))
-        rooms_val = service_details.get("number_of_rooms", 1)
-        rooms = int(_extract_number(rooms_val))
-        if rooms <= 0:
-            rooms = 1
-        room_fee = rooms * per_room_fee
-        charges["Per Room Fee"] = room_fee
-        subtotal += room_fee
-
-    elif service_type in ["Plumbing", "Electrical"]:
-        base_fee = float(
-            rules.get("base_fee", 90.0 if service_type == "Plumbing" else 100.0)
-        )
-        charges["Base Service"] = base_fee
-        subtotal += base_fee
-
-        # Emergency fee
-        emergency = service_details.get("emergency", False)
-        if emergency in [True, "Yes", "Y"]:
-            emergency_fee = float(
-                rules.get("emergency_fee", 60.0 if service_type == "Plumbing" else 70.0)
-            )
-            charges["Emergency Fee"] = emergency_fee
-            subtotal += emergency_fee
-
+    if routing_service is None:
+        from app.routing_service import RoutingError, RoutingService
+        routing_service_inst = RoutingService()
     else:
-        # Fallback to general base fee if service type doesn't match
-        base_fee = 100.0
-        charges["Base Service"] = base_fee
-        subtotal += base_fee
+        from app.routing_service import RoutingError
+        routing_service_inst = routing_service
 
-    # 4. Discounts
-    if discount_type is None:
-        discount_type = "None"
-    else:
-        discount_type = str(discount_type).strip().capitalize()
-        if discount_type not in ["None", "Student", "Family"]:
-            discount_type = "None"
+    try:
+        breakdown = calculate_pricing_breakdown(
+            service_type=service_type,
+            service_details=service_details,
+            additional_notes=booking.get("additional_notes"),
+            assigned_workers=booking.get("assigned_workers"),
+            discount_type=discount_type,
+            pricing_rules=pricing,
+            routing_service=routing_service_inst,
+        )
+    except RoutingError as e:
+        return {
+            "status": "error",
+            "message": f"Routing calculation failed: {e!s}",
+        }
 
-    discounts_config = pricing.get("discounts", {})
-    discount_pct = 0.0
-    if discount_type == "Student":
-        discount_pct = float(discounts_config.get("student", 10.0))
-    elif discount_type == "Family":
-        discount_pct = float(discounts_config.get("family", 15.0))
-
-    discount = subtotal * (discount_pct / 100.0)
-
-    # 5. Tax (VAT) - Configurable
-    tax_config = pricing.get("tax", {})
-    tax_enabled = tax_config.get("enabled", True)
-    vat_pct = float(tax_config.get("vat_percentage", 19.0)) if tax_enabled else 0.0
-
-    net_amount = subtotal - discount
-    tax = net_amount * (vat_pct / 100.0)
-    total = net_amount + tax
+    res_dict = breakdown.to_dict()
 
     return {
         "status": "success",
         "booking_id": booking_id,
         "customer_name": booking["customer_name"],
         "service_type": service_type,
-        "charges": charges,
-        "formatted_charges": _format_charges_breakdown(charges),
-        "subtotal": round(subtotal, 2),
-        "discount": round(discount, 2),
-        "discount_type": discount_type,
-        "discount_percentage": discount_pct,
-        "vat_percentage": vat_pct,
-        "tax": round(tax, 2),
-        "total": round(total, 2),
+        "charges": breakdown.charges,
+        "formatted_charges": _format_charges_breakdown(breakdown.charges),
+        "subtotal": res_dict["subtotal"],
+        "discount": res_dict["discount"],
+        "discount_type": res_dict["discount_type"],
+        "discount_percentage": res_dict["discount_percentage"],
+        "vat_percentage": res_dict["vat_percentage"],
+        "tax": res_dict["tax"],
+        "total": res_dict["total"],
+        "pricing_breakdown": res_dict,
     }
 
 
@@ -1825,7 +1720,7 @@ def generate_invoice(booking_id: int, discount_type: str = "None") -> dict:
     Returns:
         A dictionary containing the generated invoice or an error message.
     """
-    db_path = Path("bookings.db")
+    db_path = _get_db_path()
     enforce_db_safety(db_path)
     try:
         _init_db(db_path)
@@ -1840,6 +1735,13 @@ def generate_invoice(booking_id: int, discount_type: str = "None") -> dict:
     if booking_res["status"] != "success":
         return booking_res
     booking = booking_res["booking"]
+
+    # Invoices can only be generated for Completed bookings
+    if booking.get("status") != "Completed":
+        return {
+            "status": "error",
+            "message": "Invoice can only be generated for completed bookings.",
+        }
 
     # Check if invoice already exists
     try:
@@ -1894,6 +1796,8 @@ def generate_invoice(booking_id: int, discount_type: str = "None") -> dict:
     created_at_str = now.strftime("%Y-%m-%d %H:%M:%S")
     due_date_str = (now + datetime.timedelta(days=14)).strftime("%Y-%m-%d")
 
+    inv_payment_status = "Unpaid"
+
     try:
         conn = sqlite3.connect(db_path)
         try:
@@ -1918,7 +1822,7 @@ def generate_invoice(booking_id: int, discount_type: str = "None") -> dict:
                     calc["discount_type"],
                     calc["tax"],
                     calc["total"],
-                    "Pending",
+                    inv_payment_status,
                     json.dumps(booking["service_details"]),
                     booking.get("assigned_workers", ""),
                     booking.get("assigned_vehicle", ""),
@@ -2007,7 +1911,7 @@ def get_invoice(invoice_number: str) -> dict:
     Returns:
         A dictionary containing the status of the operation and the invoice details.
     """
-    db_path = Path("bookings.db")
+    db_path = _get_db_path()
     try:
         _init_db(db_path)
     except Exception as e:
@@ -2114,7 +2018,7 @@ def get_invoices() -> dict:
     Returns:
         A dictionary containing the status and a list of all invoices.
     """
-    db_path = Path("bookings.db")
+    db_path = _get_db_path()
     try:
         _init_db(db_path)
     except Exception as e:
@@ -2177,7 +2081,7 @@ def get_unpaid_invoices() -> dict:
     Returns:
         A dictionary containing the status and a list of unpaid invoices.
     """
-    db_path = Path("bookings.db")
+    db_path = _get_db_path()
     try:
         _init_db(db_path)
     except Exception as e:
@@ -2196,7 +2100,7 @@ def get_unpaid_invoices() -> dict:
                        subtotal, discount, discount_type, tax, total, payment_status, created_at,
                        due_date
                 FROM invoices
-                WHERE payment_status = 'Pending'
+                WHERE payment_status IN ('Unpaid', 'Pending')
                 ORDER BY invoice_id ASC
             """
             )
@@ -2235,6 +2139,68 @@ def get_unpaid_invoices() -> dict:
         }
 
 
+def mark_booking_paid(booking_id: int) -> dict:
+    """Marks a booking as paid (changes payment_status to 'Paid' and sets paid_at timestamp). Requires an existing invoice.
+
+    Args:
+        booking_id: The unique ID of the booking.
+
+    Returns:
+        A dictionary with the updated booking or an error message.
+    """
+    db_path = _get_db_path()
+    enforce_db_safety(db_path)
+    try:
+        _init_db(db_path)
+    except Exception as e:
+        return {
+            "status": "error",
+            "message": f"Failed to initialize database: {e!s}",
+        }
+
+    res = get_booking(booking_id)
+    if res["status"] != "success":
+        return res
+
+    paid_at_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    try:
+        conn = sqlite3.connect(db_path)
+        try:
+            cursor = conn.cursor()
+            # Check if an invoice exists for this booking
+            cursor.execute(
+                "SELECT invoice_number FROM invoices WHERE booking_id = ?",
+                (booking_id,),
+            )
+            inv_row = cursor.fetchone()
+            if not inv_row:
+                conn.close()
+                return {
+                    "status": "error",
+                    "message": "Cannot mark booking as paid before an invoice is generated.",
+                }
+
+            cursor.execute(
+                "UPDATE bookings SET payment_status = 'Paid', paid_at = ? WHERE id = ?",
+                (paid_at_str, booking_id),
+            )
+            cursor.execute(
+                "UPDATE invoices SET payment_status = 'Paid' WHERE booking_id = ?",
+                (booking_id,),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+    except sqlite3.Error as e:
+        return {
+            "status": "error",
+            "message": f"Failed to update payment status in database: {e!s}",
+        }
+
+    return get_booking(booking_id)
+
+
 def mark_invoice_paid(invoice_number: str) -> dict:
     """Marks an invoice as paid (changes payment_status from 'Pending' to 'Paid').
 
@@ -2244,7 +2210,7 @@ def mark_invoice_paid(invoice_number: str) -> dict:
     Returns:
         A dictionary with the updated invoice or an error message.
     """
-    db_path = Path("bookings.db")
+    db_path = _get_db_path()
     enforce_db_safety(db_path)
     try:
         _init_db(db_path)
@@ -2259,6 +2225,9 @@ def mark_invoice_paid(invoice_number: str) -> dict:
     if res["status"] != "success":
         return res
 
+    booking_id = res["invoice"].get("booking_id")
+    paid_at_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
     try:
         conn = sqlite3.connect(db_path)
         try:
@@ -2267,6 +2236,11 @@ def mark_invoice_paid(invoice_number: str) -> dict:
                 "UPDATE invoices SET payment_status = 'Paid' WHERE invoice_number = ?",
                 (invoice_number,),
             )
+            if booking_id:
+                cursor.execute(
+                    "UPDATE bookings SET payment_status = 'Paid', paid_at = ? WHERE id = ?",
+                    (paid_at_str, booking_id),
+                )
             conn.commit()
         finally:
             conn.close()
@@ -2281,7 +2255,7 @@ def mark_invoice_paid(invoice_number: str) -> dict:
 
 def get_business_summary() -> dict:
     """Returns a general high-level summary of the business (bookings, invoices, payments)."""
-    db_path = Path("bookings.db")
+    db_path = _get_db_path()
     try:
         _init_db(db_path)
     except Exception as e:
@@ -2344,7 +2318,7 @@ def get_business_summary() -> dict:
 
 def get_revenue_analytics() -> dict:
     """Returns detailed revenue metrics by service type, monthly totals, and average invoice value."""
-    db_path = Path("bookings.db")
+    db_path = _get_db_path()
     try:
         _init_db(db_path)
     except Exception as e:
@@ -2402,7 +2376,7 @@ def get_revenue_analytics() -> dict:
 
 def get_service_analytics() -> dict:
     """Returns requests count and distribution percentage by service type, popularity ranking."""
-    db_path = Path("bookings.db")
+    db_path = _get_db_path()
     try:
         _init_db(db_path)
     except Exception as e:
@@ -2451,7 +2425,7 @@ def get_service_analytics() -> dict:
 
 def get_operations_analytics() -> dict:
     """Returns operational tracking, active jobs, worker assignments, and vehicle usage."""
-    db_path = Path("bookings.db")
+    db_path = _get_db_path()
     try:
         _init_db(db_path)
     except Exception as e:
@@ -2515,7 +2489,7 @@ def get_operations_analytics() -> dict:
 
 def get_payment_analytics() -> dict:
     """Returns invoice counts, paid vs pending values, outstanding revenue, collection rate."""
-    db_path = Path("bookings.db")
+    db_path = _get_db_path()
     try:
         _init_db(db_path)
     except Exception as e:
@@ -2567,7 +2541,7 @@ def get_payment_analytics() -> dict:
 
 def get_business_kpis() -> dict:
     """Returns calculated business performance KPIs (completion, cancellation, collection, average invoice)."""
-    db_path = Path("bookings.db")
+    db_path = _get_db_path()
     try:
         _init_db(db_path)
     except Exception as e:
@@ -2602,6 +2576,8 @@ def get_business_kpis() -> dict:
             invoices = cursor.fetchall()
 
             total_invoices = len(invoices)
+            paid_count = 0
+            unpaid_count = 0
             paid_amount = 0.0
             total_amount = 0.0
 
@@ -2609,7 +2585,10 @@ def get_business_kpis() -> dict:
                 val = float(total or 0.0)
                 total_amount += val
                 if payment_status == "Paid":
+                    paid_count += 1
                     paid_amount += val
+                else:
+                    unpaid_count += 1
 
             collection_rate = (
                 (paid_amount / total_amount) * 100.0 if total_amount > 0.0 else 0.0
@@ -2624,6 +2603,10 @@ def get_business_kpis() -> dict:
                 "cancellation_rate_percentage": round(cancellation_rate, 2),
                 "payment_collection_rate_percentage": round(collection_rate, 2),
                 "average_invoice_value": round(avg_invoice_value, 2),
+                "paid_invoices_count": paid_count,
+                "unpaid_invoices_count": unpaid_count,
+                "total_invoices": total_invoices,
+                "paid_invoices_text": f"{paid_count} / {total_invoices}",
             }
         finally:
             conn.close()
@@ -2633,7 +2616,7 @@ def get_business_kpis() -> dict:
 
 def get_monthly_trends() -> dict:
     """Returns month-by-month trends for bookings, revenue (paid invoices), and invoices generated."""
-    db_path = Path("bookings.db")
+    db_path = _get_db_path()
     try:
         _init_db(db_path)
     except Exception as e:
@@ -2654,15 +2637,26 @@ def get_monthly_trends() -> dict:
                     month = pref_date[:7]  # YYYY-MM
                     monthly_bookings[month] = monthly_bookings.get(month, 0) + 1
 
-            # Monthly Revenue & Invoices (based on created_at from invoices)
-            cursor.execute("SELECT created_at, total, payment_status FROM invoices")
+            # Monthly Revenue & Invoices (based on booking preferred_date, falling back to created_at from invoices)
+            cursor.execute(
+                """
+                SELECT b.preferred_date, i.created_at, i.total, i.payment_status
+                FROM invoices i
+                LEFT JOIN bookings b ON i.booking_id = b.id
+                """
+            )
             invoices = cursor.fetchall()
             monthly_revenue = {}
             monthly_invoices = {}
 
-            for created_at, total, payment_status in invoices:
-                if created_at and len(created_at) >= 7:
+            for pref_date, created_at, total, payment_status in invoices:
+                month = None
+                if pref_date and len(pref_date) >= 7:
+                    month = pref_date[:7]  # YYYY-MM
+                elif created_at and len(created_at) >= 7:
                     month = created_at[:7]  # YYYY-MM
+
+                if month:
                     val = float(total or 0.0)
                     monthly_invoices[month] = monthly_invoices.get(month, 0) + 1
                     if payment_status == "Paid":

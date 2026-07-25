@@ -1,53 +1,69 @@
 {
   "moving": {
-    "base_fee": 80,
-    "per_km": 1.2,
-    "worker_fee": 35,
-    "floor_fee": 15,
-    "no_elevator_fee": 20,
-    "fragile_items_fee": 25
+    "base_fee": 80.0,
+    "per_km": 1.20,
+    "vehicle_operating_cost": {
+      "fuel_per_km": 0.40,
+      "wear_and_depreciation_per_km": 0.35,
+      "maintenance_per_km": 0.25,
+      "insurance_per_km": 0.10,
+      "running_cost_per_km": 0.10,
+      "total_per_km": 1.20
+    },
+    "worker_fee": 35.0,
+    "floor_fee": 15.0,
+    "no_elevator_fee": 20.0,
+    "fragile_items_fee": 25.0,
+    "weekend_surcharge": 30.0,
+    "holiday_surcharge": 50.0,
+    "emergency_surcharge": 40.0,
+    "minimum_travel_charge": 0.0,
+    "return_trip_policy": "half",
+    "toll_charge": 0.0
   },
 
   "cleaning": {
-    "base_fee": 70,
+    "base_fee": 70.0,
     "per_size_unit": 0.40,
-    "deep_cleaning_fee": 60
+    "deep_cleaning_fee": 60.0
   },
 
   "kitchen_installation": {
-    "base_fee": 250,
-    "custom_kitchen_fee": 150,
-    "old_kitchen_removal_fee": 120
+    "base_fee": 250.0,
+    "custom_kitchen_fee": 150.0,
+    "old_kitchen_removal_fee": 120.0
   },
 
   "furniture_assembly": {
-    "base_fee": 60,
-    "per_item_fee": 20,
-    "large_item_fee": 15
+    "base_fee": 60.0,
+    "per_item_fee": 20.0,
+    "large_item_fee": 15.0
   },
 
   "painting": {
-    "base_fee": 120,
-    "per_room_fee": 70
+    "base_fee": 120.0,
+    "per_room_fee": 70.0
   },
 
   "plumbing": {
-    "base_fee": 90,
-    "emergency_fee": 60
+    "base_fee": 90.0,
+    "emergency_fee": 60.0,
+    "emergency_surcharge": 60.0
   },
 
   "electrical": {
-    "base_fee": 100,
-    "emergency_fee": 70
+    "base_fee": 100.0,
+    "emergency_fee": 70.0,
+    "emergency_surcharge": 70.0
   },
 
   "discounts": {
-    "student": 10,
-    "family": 15
+    "student": 10.0,
+    "family": 15.0
   },
 
   "tax": {
     "enabled": true,
-    "vat_percentage": 19
+    "vat_percentage": 19.0
   }
 }

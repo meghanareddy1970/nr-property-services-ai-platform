@@ -265,3 +265,12 @@ def test_update_booking_invalid_fields_for_service() -> None:
         "Cannot update moving, kitchen, assembly, plumbing or electrical fields"
         in update_res["message"]
     )
+
+
+def test_support_agent_rag_tool_registration() -> None:
+    from support_app.agent import customer_support_agent
+    from app.rag.tools import search_knowledge_base
+
+    assert search_knowledge_base in customer_support_agent.tools
+    assert "search_knowledge_base" in customer_support_agent.instruction
+

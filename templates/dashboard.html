@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard Overview - EverHome Experts{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-1"><i class="bi bi-speedometer2 me-2 text-primary"></i>Executive Dashboard</h2>
+        <p class="text-muted mb-0">Overview of active jobs, revenue, and overall business health.</p>
+    </div>
+    <div class="text-end">
+        <div class="d-inline-flex align-items-center gap-2 px-3 py-1-5 rounded-pill bg-white border shadow-sm mb-1">
+            <span class="status-dot {% if overview.business_health.status == 'Critical' %}dot-red{% elif overview.business_health.status == 'Attention' or overview.business_health.status == 'Needs Attention' %}dot-amber{% else %}dot-green{% endif %}"></span>
+            <span class="fw-bold text-dark small me-1">Health:</span>
+            <span class="fw-bold small {% if overview.business_health.status == 'Critical' %}text-danger{% elif overview.business_health.status == 'Attention' or overview.business_health.status == 'Needs Attention' %}text-warning-emphasis{% else %}text-success{% endif %}">
+                {% if overview.business_health.status == 'Critical' %}Critical{% elif overview.business_health.status == 'Attention' or overview.business_health.status == 'Needs Attention' %}Attention{% else %}Healthy{% endif %}
+            </span>
+        </div>
+        {% if overview.business_health.reason %}
+        <div class="text-muted small" style="font-size: 0.8rem;">
+            {{ overview.business_health.reason }}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- KPI Cards Row -->
+{% set unpaid_cnt = overview.unpaid_invoices.count or 0 %}
+{% set unpaid_amt = overview.unpaid_invoices.outstanding_amount or 0.0 %}
+
+<div class="row g-4 mb-4">
+    <!-- Total Revenue -->
+    <div class="col-md-3">
+        <div class="card kpi-card p-3">
+            <div class="card-body p-2">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="text-uppercase small fw-bold text-muted mb-0">Total Revenue</h6>
+                    <div class="p-2 rounded-3 bg-light text-primary"><i class="bi bi-currency-euro fs-5"></i></div>
+                </div>
+                <h3 class="fw-bold text-dark mb-0">€{{ "%.2f"|format(overview.revenue.total_revenue) }}</h3>
+            </div>
+        </div>
+    </div>
+
+    <!-- This Month Revenue -->
+    <div class="col-md-3">
+        <div class="card kpi-card p-3">
+            <div class="card-body p-2">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="text-uppercase small fw-bold text-muted mb-0">This Month</h6>
+                    <div class="p-2 rounded-3 bg-light text-success"><i class="bi bi-graph-up-arrow fs-5"></i></div>
+                </div>
+                <h3 class="fw-bold text-dark mb-0">€{{ "%.2f"|format(overview.revenue.revenue_this_month) }}</h3>
+            </div>
+        </div>
+    </div>
+
+    <!-- Active Jobs -->
+    <div class="col-md-3">
+        <div class="card kpi-card p-3">
+            <div class="card-body p-2">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="text-uppercase small fw-bold text-muted mb-0">Active Jobs</h6>
+                    <div class="p-2 rounded-3 bg-light text-secondary"><i class="bi bi-tools fs-5"></i></div>
+                </div>
+                <h3 class="fw-bold text-dark mb-0">{{ overview.active_jobs }}</h3>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dynamic Unpaid Invoices KPI -->
+    <div class="col-md-3">
+        <div class="card kpi-card {% if unpaid_cnt == 0 %}kpi-unpaid-zero{% elif unpaid_cnt <= 3 and unpaid_amt < 1000.0 %}kpi-unpaid-amber{% else %}kpi-unpaid-red{% endif %} p-3">
+            <div class="card-body p-2">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="text-uppercase small fw-bold text-muted mb-0">Unpaid Invoices</h6>
+                    <div class="p-2 rounded-3 {% if unpaid_cnt == 0 %}bg-light text-success{% elif unpaid_cnt <= 3 and unpaid_amt < 1000.0 %}bg-warning-subtle text-warning{% else %}bg-danger-subtle text-danger{% endif %}">
+                        <i class="bi {% if unpaid_cnt == 0 %}bi-check-circle{% else %}bi-exclamation-octagon{% endif %} fs-5"></i>
+                    </div>
+                </div>
+                {% if unpaid_cnt == 0 %}
+                <h3 class="fw-bold text-dark mb-1">0 <small class="fs-6 text-muted font-monospace">(€0.00)</small></h3>
+                <small class="text-success fw-bold d-block"><i class="bi bi-check-lg me-1"></i>✓ All invoices paid</small>
+                {% else %}
+                <h3 class="fw-bold text-dark mb-1">{{ unpaid_cnt }} <small class="fs-6 text-muted font-monospace">(€{{ "%.2f"|format(unpaid_amt) }})</small></h3>
+                <small class="text-muted d-block small">Rate: <strong>{{ overview.business_summary.payment_collection_rate_percentage or overview.business_health.collection_rate_percentage }}%</strong> (Paid: {{ overview.business_summary.paid_invoices_count or 0 }}/{{ overview.business_summary.total_invoices or 0 }})</small>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Bookings Table -->
+<div class="card card-custom p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0"><i class="bi bi-clock-history me-2 text-secondary"></i>Recent Bookings</h5>
+        <a href="/bookings" class="btn btn-outline-primary btn-sm">View All Bookings <i class="bi bi-arrow-right"></i></a>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Customer</th>
+                    <th>Service Type</th>
+                    <th>Date</th>
+                    <th>Assigned Staff</th>
+                    <th>Vehicle</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in bookings[:10] %}
+                <tr>
+                    <td><strong>#{{ b.id }}</strong></td>
+                    <td>{{ b.customer_name }}</td>
+                    <td><span class="badge bg-light text-dark border">{{ b.service_type }}</span></td>
+                    <td>{{ b.preferred_date }}</td>
+                    <td>{{ b.assigned_workers or '<span class="text-muted">Unassigned</span>'|safe }}</td>
+                    <td>{{ b.assigned_vehicle or '<span class="text-muted">Unassigned</span>'|safe }}</td>
+                    <td>
+                        <span class="badge {% if b.status == 'Completed' %}bg-success{% elif b.status == 'In Progress' %}bg-info text-dark{% elif b.status == 'Confirmed' %}bg-primary{% else %}bg-warning text-dark{% endif %}">
+                            {{ b.status }}
+                        </span>
+                    </td>
+                    <td>
+                        <a href="/bookings/{{ b.id }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-eye me-1"></i>Manage</a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-4">No bookings found in database.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

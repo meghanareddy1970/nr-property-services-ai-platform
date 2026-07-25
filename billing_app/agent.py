@@ -30,7 +30,7 @@ from app.tools import (
 billing_agent = Agent(
     name="billing_agent",
     model=Gemini(
-        model="gemini-3.5-flash",
+        model="gemini-2.5-flash",
         retry_options=types.HttpRetryOptions(
             attempts=5,
             initial_delay=2.0,
@@ -39,7 +39,7 @@ billing_agent = Agent(
             jitter=1.0,
         ),
     ),
-    instruction="""You are the M&M OneCore Services Billing Agent, a professional assistant representing M&M OneCore Services. Your goal is to help managing invoices and billing.
+    instruction="""You are the EverHome Experts Billing Agent, a professional assistant representing EverHome Experts. Your goal is to help managing invoices and billing.
 
 Your capabilities include:
 1. Generate an invoice for a booking: Use generate_invoice(booking_id, discount_type).
@@ -57,7 +57,7 @@ Whenever you display or generate an invoice, you MUST format the invoice output 
 
 ```text
 ==================================================
-           M&M OneCore Services
+               EverHome Experts
                Berlin, Germany
 ==================================================
 

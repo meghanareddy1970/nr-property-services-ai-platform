@@ -1,6 +1,6 @@
 import pytest
 
-from app.tools import get_booking, save_booking
+from app.tools import calculate_invoice, get_booking, save_booking
 from quotation_app.agent import quotation_agent
 
 
@@ -72,15 +72,17 @@ def test_quotation_agent_instructions() -> None:
     # Simple check that the agent has the correct tools and configurations
     assert quotation_agent.name == "quotation_agent"
     assert get_booking in quotation_agent.tools
+    assert calculate_invoice in quotation_agent.tools
     instruction = quotation_agent.instruction
     assert isinstance(instruction, str)
-    assert "M&M OneCore Service Quotation Agent" in instruction
+    assert "EverHome Service Quotation Agent" in instruction
     assert "Customer Information" in instruction
     assert "Booking Summary" in instruction
     assert "Recommended Team" in instruction
     assert "Typical Duration" in instruction
+    assert "Pricing Breakdown" in instruction
     assert "Preparation / Recommendations" in instruction
     assert "Important Notes" in instruction
     assert "Customer Message" in instruction
     assert "Disclaimer" in instruction
-    assert "Do NOT generate, calculate, or estimate prices" in instruction
+    assert "calculate_invoice" in instruction
