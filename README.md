@@ -136,7 +136,7 @@ flowchart TD
 ## Project Structure
 
 ```
-mm-onecore-ai-platform/
+everhome-experts-ai-platform/
 ├── app/                      # Core application package
 │   ├── agent.py              # Root ADK Customer Intake Agent & Sub-Agent delegation
 │   ├── customer_ui.py        # Customer-facing website FastAPI router
@@ -329,11 +329,11 @@ uv run uvicorn app.fast_api_app:app --reload
 ```
 
 Once started, access the web interfaces:
-- **Customer Landing Page & Intake Chatbot**: [http://127.0.0.1:8000/](http://127.0.0.1:8000/)
-- **Instant Quote Calculator**: [http://127.0.0.1:8000/quote](http://127.0.0.1:8000/quote)
-- **Executive Owner Dashboard**: [http://127.0.0.1:8000/dashboard](http://127.0.0.1:8000/dashboard) *(Login: `owner` / `password`)*
-- **Interactive API Documentation (Swagger)**: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
 
+- **Customer Landing Page & Intake Chatbot:** http://127.0.0.1:8000/
+- **Instant Quote Calculator:** http://127.0.0.1:8000/quote
+- **Executive Owner Dashboard:** http://127.0.0.1:8000/dashboard
+- **Interactive API Documentation (Swagger):** http://127.0.0.1:8000/docs
 ---
 
 ## Running Tests
