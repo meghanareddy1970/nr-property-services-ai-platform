@@ -7,15 +7,56 @@
 [![Tests](https://img.shields.io/badge/Tests-146%20Passed-brightgreen.svg)](tests/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-A multi-agent AI platform and business management system engineered for **EverHome Experts**, a German home services and moving company.
+# EverHome Experts
+
+AI-powered multi-agent business management platform for moving and home services, built with Google ADK, FastAPI, Gemini, RAG, and Google Cloud Run.
+
+## Live Demo
+
+🌐 **Customer Portal**  
+https://everhome-experts-260636753642.europe-west3.run.app
+
+📊 **Owner Dashboard**  
+https://everhome-experts-260636753642.europe-west3.run.app/dashboard
+
+> Deployed on **Google Cloud Run** using Docker and FastAPI.
 
 The system combines **Google ADK multi-agent orchestration**, **FastAPI web services**, **ChromaDB vector retrieval (RAG)**, **ReportLab document generation**, and **Google Maps API distance routing** into a cohesive solution for both customers and business executives.
+
+---
+
+## Application Screenshots
+
+### Customer Portal
+
+![Customer Portal](assets/screenshots/customer-portal.png)
+
+### Owner Dashboard
+
+![Owner Dashboard](assets/screenshots/owner-dashboard.png)
+
+### Booking Management
+
+![Booking Management](assets/screenshots/bookings.png)
+
+### Booking Details
+
+![Booking Details](assets/screenshots/booking-details.png)
+
+### Generated Documents
+
+![Generated Documents](assets/screenshots/generated-documents.png)
+
+### Analytics
+
+![Analytics](assets/screenshots/analytics.png)
 
 ---
 
 ## Table of Contents
 
 - [Overview](#overview)
+- [Live Demo](#live-demo)
 - [Key Features](#key-features)
 - [Architecture Overview](#architecture-overview)
 - [Technology Stack](#technology-stack)
