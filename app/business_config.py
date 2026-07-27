@@ -18,9 +18,9 @@ def load_business_config(config_path: Path | None = None) -> dict[str, Any]:
 
     default_config = {
         "business_name": "EverHome Experts",
-        "phone": "+49 1637023063",
-        "whatsapp": "+49 1637023063",
-        "email": "annapureddymeghana025@gmail.com",
+        "phone": "+49 XXX XXX XXXX",
+        "whatsapp": "+49 XXX XXX XXXX",
+        "email": "support@everhome-experts.com",
         "address": "Berlin, Germany",
         "opening_hours": "Mon - Sat: 08:00 - 18:00",
     }
