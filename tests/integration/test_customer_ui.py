@@ -30,8 +30,8 @@ def test_customer_website_pages(client: TestClient) -> None:
     assert "Same Day Service" in home.text
     assert "500+ Customers" in home.text or "500+ Happy Customers" in home.text or "500+" in home.text
     assert "whatsapp-float" in home.text
-    assert "annapureddymeghana025@gmail.com" in home.text
-    assert "+49 1637023063" in home.text
+    assert "support@everhome-experts.com" in home.text
+    assert "+49 XXX XXX XXXX" in home.text
 
     # 2. Services Page
     services = client.get("/services")

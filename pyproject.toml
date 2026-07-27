@@ -3,7 +3,7 @@ name = "everhome-experts"
 version = "0.1.0"
 description = "Multi-agent AI platform for managing business operations at EverHome Experts"
 authors = [
-    {name = "Meghana", email = "annapureddymeghana025@gmail.com"},
+    {name = "EverHome Experts", email = "support@everhome-experts.com"},
 ]
 
 

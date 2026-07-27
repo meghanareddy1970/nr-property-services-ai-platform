@@ -161,5 +161,5 @@ def test_non_translatable_entities_preserved(client: TestClient) -> None:
     res = client.get("/contact")
     assert res.status_code == 200
     assert "EverHome Experts" in res.text
-    assert "+49 1637023063" in res.text
-    assert "annapureddymeghana025@gmail.com" in res.text
+    assert "+49 XXX XXX XXXX" in res.text
+    assert "support@everhome-experts.com" in res.text
