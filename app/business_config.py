@@ -18,9 +18,9 @@ def load_business_config(config_path: Path | None = None) -> dict[str, Any]:
 
     default_config = {
         "business_name": "EverHome Experts",
-        "phone": "+49 XXX XXX XXXX",
-        "whatsapp": "+49 XXX XXX XXXX",
-        "email": "support@everhome-experts.com",
+        "phone": "+49 1637023063",
+        "whatsapp": "+49 1637023063",
+        "email": "annapureddymeghana025@gmail.com",
         "address": "Berlin, Germany",
         "opening_hours": "Mon - Sat: 08:00 - 18:00",
     }
@@ -54,3 +54,32 @@ def load_business_config(config_path: Path | None = None) -> dict[str, Any]:
 def get_business_config() -> dict[str, Any]:
     """Convenience function returning processed business contact settings."""
     return load_business_config()
+
+
+class BusinessInfoProxy(dict):
+    """Dynamic dict proxy so Jinja templates always evaluate fresh business config on render."""
+
+    def __getitem__(self, key: str) -> Any:
+        return get_business_config().get(key)
+
+    def get(self, key: str, default: Any = None) -> Any:
+        return get_business_config().get(key, default)
+
+    def __getattr__(self, key: str) -> Any:
+        cfg = get_business_config()
+        if key in cfg:
+            return cfg[key]
+        raise AttributeError(f"'BusinessInfoProxy' object has no attribute '{key}'")
+
+    def __iter__(self):
+        return iter(get_business_config())
+
+    def keys(self):
+        return get_business_config().keys()
+
+    def values(self):
+        return get_business_config().values()
+
+    def items(self):
+        return get_business_config().items()
+

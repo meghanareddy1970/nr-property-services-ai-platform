@@ -15,7 +15,7 @@ from fastapi import APIRouter, Form, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-from app.business_config import get_business_config
+from app.business_config import BusinessInfoProxy, get_business_config
 from app.i18n import get_i18n, jinja_current_lang, jinja_supported_languages, jinja_t
 from app.pricing import calculate_pricing_breakdown
 from app.routing_service import RoutingError, RoutingService
@@ -24,7 +24,7 @@ from app.tools import save_booking
 BASE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATE_DIR = BASE_DIR / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATE_DIR))
-templates.env.globals["business_info"] = get_business_config()
+templates.env.globals["business_info"] = BusinessInfoProxy()
 templates.env.globals["t"] = jinja_t
 templates.env.globals["current_lang"] = jinja_current_lang
 templates.env.globals["supported_languages"] = jinja_supported_languages
