@@ -1,44 +1,44 @@
 {% extends "customer_base.html" %}
 
-{% block title %}{{ t('instant_quote.page_title') }}{% endblock %}
+{% block title %}Get Free Quote - NR Property Services{% endblock %}
 
 {% block content %}
 <div class="bg-light py-5 mb-5 border-bottom">
     <div class="container text-center">
-        <h1 class="display-5 fw-bold text-dark">{{ t('instant_quote.header_title') }}</h1>
-        <p class="lead text-muted max-w-2xl mx-auto">{{ t('instant_quote.header_subtitle') }}</p>
+        <h1 class="display-5 fw-bold text-dark">Request a Free Quotation</h1>
+        <p class="lead text-muted max-w-2xl mx-auto">Fill out your project details below and our team will provide a tailored, fixed-price quotation.</p>
     </div>
 </div>
 
 <div class="container pb-5">
     {% if booking_success %}
     <div class="alert alert-success p-4 rounded-4 shadow-sm mb-5 text-center">
-        <i class="bi bi-check-circle-fill display-4 text-success mb-2"></i>
-        <h3 class="fw-bold">{{ t('instant_quote.booking_success') }}</h3>
-        <p class="mb-2">{{ t('instant_quote.booking_recorded', name=booking_customer, id=booking_id) }}</p>
-        <p class="small text-muted mb-4">{{ t('instant_quote.booking_notice', phone=booking_phone) }}</p>
-        <a href="/" class="btn btn-primary fw-bold px-4">{{ t('instant_quote.return_home') }}</a>
+        <i class="bi bi-check-circle-fill display-4 text-success mb-3 d-block"></i>
+        <h3 class="fw-bold mb-2">Thank you!</h3>
+        <p class="fs-5 mb-2">Thank you, <strong>{{ booking_customer }}</strong>! Your free quotation request has been submitted successfully. Our team will review your request and contact you shortly.</p>
+        <p class="small text-muted mb-4">Quotation Request ID: #{{ booking_id }} | Phone: {{ booking_phone }}</p>
+        <a href="/" class="btn btn-primary fw-bold px-4">Return to Homepage</a>
     </div>
-    {% endif %}
+    {% else %}
 
     <div class="row g-5">
-        <!-- Left Column: Scope Intake Form -->
-        <div class="col-lg-6">
+        <!-- Left Column: Detailed Scope Intake Form -->
+        <div class="col-lg-7">
             <div class="card card-custom p-4 shadow-sm">
-                <h4 class="fw-bold mb-4 text-dark"><i class="bi bi-card-checklist text-primary me-2"></i>{{ t('instant_quote.step1_title') }}</h4>
+                <h4 class="fw-bold mb-4 text-dark"><i class="bi bi-card-checklist text-primary me-2"></i>Project & Service Details</h4>
                 
-                <form id="quoteForm" hx-post="/instant-quote/calculate" hx-target="#quoteResult" hx-indicator="#quoteSpinner">
+                <form action="/instant-quote/book" method="POST" enctype="multipart/form-data">
                     <!-- Service Type Selection -->
                     <div class="mb-3">
                         <label class="form-label font-weight-bold">{{ t('instant_quote.category') }}</label>
                         <select name="service_type" id="serviceTypeSelect" class="form-select py-2" onchange="toggleServiceFields(this.value)">
                             <option value="Moving" {% if selected_service == 'Moving' %}selected{% endif %}>{{ t('service_options.moving') }}</option>
-                            <option value="Cleaning" {% if selected_service == 'Cleaning' %}selected{% endif %}>{{ t('service_options.cleaning') }}</option>
                             <option value="Kitchen Installation" {% if selected_service == 'Kitchen Installation' %}selected{% endif %}>{{ t('service_options.kitchen') }}</option>
                             <option value="Furniture Assembly" {% if selected_service == 'Furniture Assembly' %}selected{% endif %}>{{ t('service_options.furniture') }}</option>
                             <option value="Painting" {% if selected_service == 'Painting' %}selected{% endif %}>{{ t('service_options.painting') }}</option>
                             <option value="Plumbing" {% if selected_service == 'Plumbing' %}selected{% endif %}>{{ t('service_options.plumbing') }}</option>
                             <option value="Electrical" {% if selected_service == 'Electrical' %}selected{% endif %}>{{ t('service_options.electrical') }}</option>
+                            <option value="Cleaning" {% if selected_service == 'Cleaning' %}selected{% endif %}>{{ t('service_options.cleaning') }}</option>
                         </select>
                     </div>
 
@@ -46,22 +46,25 @@
                     <div class="row g-3 mb-3">
                         <div class="col-md-6">
                             <label class="form-label font-weight-bold">{{ t('instant_quote.full_name') }}</label>
-                            <input type="text" name="customer_name" class="form-control" placeholder="Jane Doe" required value="Jane Doe">
+                            <input type="text" name="customer_name" class="form-control" placeholder="Jane Doe" required value="{{ customer_name or '' }}">
                         </div>
                         <div class="col-md-6">
                             <label class="form-label font-weight-bold">{{ t('instant_quote.phone') }}</label>
-                            <input type="text" name="phone_number" class="form-control" placeholder="+49 151 12345678" required value="+49 151 12345678">
+                            <input type="tel" name="phone_number" class="form-control" placeholder="+49 XXX XXXXXXX" required value="{{ phone_number or '' }}">
                         </div>
                     </div>
 
                     <div class="row g-3 mb-3">
                         <div class="col-md-6">
                             <label class="form-label font-weight-bold">{{ t('instant_quote.email') }}</label>
-                            <input type="email" name="email" class="form-control" placeholder="jane@example.com" value="jane@example.com">
+                            <input type="email" name="email" class="form-control" placeholder="jane@example.com" required value="{{ email or '' }}">
                         </div>
                         <div class="col-md-6">
                             <label class="form-label font-weight-bold">{{ t('instant_quote.preferred_date') }}</label>
-                            <input type="text" name="preferred_date" class="form-control" placeholder="Tomorrow or YYYY-MM-DD" required value="Tomorrow">
+                            <div class="input-group">
+                                <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-calendar-event text-primary"></i></span>
+                                <input type="text" name="preferred_date" class="form-control border-start-0 datepicker-input" placeholder="DD-MM-YYYY" required style="background-color: #ffffff; cursor: pointer;">
+                            </div>
                         </div>
                     </div>
 
@@ -71,50 +74,86 @@
 
                         <!-- Moving Fields -->
                         <div id="movingFields" class="service-fields">
-                            <div class="row g-2 mb-2">
+                            <div class="row g-3 mb-3">
+                                <!-- FROM ADDRESS SECTION -->
                                 <div class="col-md-6">
-                                    <label class="form-label small fw-bold">{{ t('instant_quote.from_address') }}</label>
-                                    <input type="text" id="fromAddressInput" name="from_address" class="form-control form-control-sm" placeholder="e.g. Alexanderplatz, Berlin" value="Berlin">
+                                    <div class="p-3 border rounded bg-white shadow-sm">
+                                        <h6 class="fw-bold text-primary mb-2"><i class="bi bi-geo-alt-fill me-1"></i>FROM ADDRESS</h6>
+                                        <div class="mb-2">
+                                            <label class="form-label small fw-bold">Address</label>
+                                            <input type="text" id="fromAddressInput" name="from_address" class="form-control form-control-sm" placeholder="e.g. Alexanderplatz, Berlin">
+                                        </div>
+                                        <div class="row g-2">
+                                            <div class="col-6">
+                                                <label class="form-label small fw-bold">Elevator</label>
+                                                <select name="from_elevator" class="form-select form-select-sm">
+                                                    <option value="Yes" selected>Yes</option>
+                                                    <option value="No">No</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-6">
+                                                <label class="form-label small fw-bold">Floors</label>
+                                                <select name="from_floors" class="form-select form-select-sm">
+                                                    {% for f in range(0, 21) %}
+                                                    <option value="{{ f }}">{{ f }}{% if f == 0 %} (Ground Floor){% endif %}</option>
+                                                    {% endfor %}
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
+
+                                <!-- TO ADDRESS SECTION -->
                                 <div class="col-md-6">
-                                    <label class="form-label small fw-bold">{{ t('instant_quote.to_address') }}</label>
-                                    <input type="text" id="toAddressInput" name="to_address" class="form-control form-control-sm" placeholder="e.g. Marienplatz, Munich" value="Munich">
+                                    <div class="p-3 border rounded bg-white shadow-sm">
+                                        <h6 class="fw-bold text-primary mb-2"><i class="bi bi-geo-alt-fill me-1"></i>TO ADDRESS</h6>
+                                        <div class="mb-2">
+                                            <label class="form-label small fw-bold">Address</label>
+                                            <input type="text" id="toAddressInput" name="to_address" class="form-control form-control-sm" placeholder="e.g. Marienplatz, Munich">
+                                        </div>
+                                        <div class="row g-2">
+                                            <div class="col-6">
+                                                <label class="form-label small fw-bold">Elevator</label>
+                                                <select name="to_elevator" class="form-select form-select-sm">
+                                                    <option value="Yes" selected>Yes</option>
+                                                    <option value="No">No</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-6">
+                                                <label class="form-label small fw-bold">Floors</label>
+                                                <select name="to_floors" class="form-select form-select-sm">
+                                                    {% for f in range(0, 21) %}
+                                                    <option value="{{ f }}">{{ f }}{% if f == 0 %} (Ground Floor){% endif %}</option>
+                                                    {% endfor %}
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
-                            <div class="row g-2 mb-2">
-                                <div class="col-md-4">
-                                    <label class="form-label small fw-bold">{{ t('instant_quote.bedrooms_qty') }}</label>
-                                    <input type="text" name="moving_furniture_quantity" class="form-control form-control-sm" value="2 bedrooms">
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label small fw-bold">{{ t('instant_quote.floors') }}</label>
-                                    <input type="number" name="number_of_floors" class="form-control form-control-sm" value="2">
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label small fw-bold">{{ t('instant_quote.elevator') }}</label>
-                                    <select name="elevator_available" class="form-select form-select-sm">
-                                        <option value="Yes" selected>{{ t('common.yes') }}</option>
-                                        <option value="No">{{ t('common.no') }}</option>
-                                    </select>
-                                </div>
+
+                            <!-- LIST OF ITEMS SECTION -->
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">List of Items</label>
+                                <textarea name="moving_furniture_quantity" class="form-control form-control-sm" rows="3" placeholder="e.g. wardrobe, fridge, sofa, dining table, 2-room apartment"></textarea>
                             </div>
                         </div>
 
                         <!-- Cleaning Fields -->
                         <div id="cleaningFields" class="service-fields d-none">
                             <div class="mb-2">
-                                <label class="form-label small fw-bold">{{ t('contact.office') }}</label>
-                                <input type="text" id="cleaningAddressInput" name="cleaning_property_address" class="form-control form-control-sm" value="Alexanderplatz, Berlin">
+                                <label class="form-label small fw-bold">Property Address</label>
+                                <input type="text" id="cleaningAddressInput" name="cleaning_property_address" class="form-control form-control-sm" placeholder="Alexanderplatz, Berlin">
                             </div>
                             <div class="row g-2">
                                 <div class="col-md-6">
-                                    <label class="form-label small fw-bold">{{ t('instant_quote.property_size') }}</label>
+                                    <label class="form-label small fw-bold">{{ t('instant_quote.property_size') }} (m²)</label>
                                     <input type="number" name="property_size" class="form-control form-control-sm" value="80">
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label small fw-bold">{{ t('instant_quote.deep_cleaning') }}</label>
+                                    <label class="form-label small fw-bold">Cleaning Type</label>
                                     <select name="cleaning_type" class="form-select form-select-sm">
-                                        <option value="Standard" selected>Standard Turnover</option>
+                                        <option value="Standard" selected>Regular Cleaning</option>
                                         <option value="Deep">{{ t('instant_quote.deep_cleaning') }}</option>
                                     </select>
                                 </div>
@@ -124,17 +163,17 @@
                         <!-- Kitchen Fields -->
                         <div id="kitchenFields" class="service-fields d-none">
                             <div class="mb-2">
-                                <label class="form-label small fw-bold">{{ t('contact.office') }}</label>
-                                <input type="text" id="installationAddressInput" name="installation_address" class="form-control form-control-sm" value="Friedrichstraße, Berlin">
+                                <label class="form-label small fw-bold">Installation Address</label>
+                                <input type="text" id="installationAddressInput" name="installation_address" class="form-control form-control-sm" placeholder="Friedrichstraße, Berlin">
                             </div>
                             <div class="row g-2">
                                 <div class="col-md-6">
                                     <label class="form-label small fw-bold">{{ t('instant_quote.custom_kitchen') }}</label>
-                                    <input type="text" name="kitchen_brand" class="form-control form-control-sm" value="IKEA">
+                                    <input type="text" name="kitchen_brand" class="form-control form-control-sm" placeholder="e.g. IKEA, POCO, or any brand name">
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label small fw-bold">{{ t('instant_quote.kitchen_length') }}</label>
-                                    <input type="text" name="kitchen_dimensions" class="form-control form-control-sm" value="3 meters">
+                                    <input type="text" name="kitchen_dimensions" class="form-control form-control-sm" placeholder="e.g. 3 meters">
                                 </div>
                             </div>
                         </div>
@@ -142,42 +181,55 @@
                         <!-- Assembly Fields -->
                         <div id="assemblyFields" class="service-fields d-none">
                             <div class="mb-2">
-                                <label class="form-label small fw-bold">{{ t('contact.office') }}</label>
-                                <input type="text" id="assemblyAddressInput" name="assembly_address" class="form-control form-control-sm" value="Potsdamer Platz, Berlin">
+                                <label class="form-label small fw-bold">Assembly Address</label>
+                                <input type="text" id="assemblyAddressInput" name="assembly_address" class="form-control form-control-sm" placeholder="Potsdamer Platz, Berlin">
                             </div>
                             <div class="mb-2">
                                 <label class="form-label small fw-bold">{{ t('instant_quote.furniture_items') }}</label>
-                                <input type="text" name="assembly_furniture_quantity" class="form-control form-control-sm" value="3 items (PAX Wardrobe, Bed, Desk)">
+                                <input type="text" name="assembly_furniture_quantity" class="form-control form-control-sm" placeholder="e.g. 3 items (Wardrobe, Bed, Desk)">
                             </div>
                         </div>
 
                         <!-- Painting Fields -->
                         <div id="paintingFields" class="service-fields d-none">
                             <div class="mb-2">
-                                <label class="form-label small fw-bold">{{ t('contact.office') }}</label>
-                                <input type="text" id="paintingAddressInput" name="painting_property_address" class="form-control form-control-sm" value="Karl-Marx-Allee, Berlin">
+                                <label class="form-label small fw-bold">Property Address</label>
+                                <input type="text" id="paintingAddressInput" name="painting_property_address" class="form-control form-control-sm" placeholder="Karl-Marx-Allee, Berlin">
                             </div>
                             <div class="mb-2">
                                 <label class="form-label small fw-bold">{{ t('instant_quote.rooms_to_paint') }}</label>
                                 <input type="number" name="number_of_rooms" class="form-control form-control-sm" value="3">
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small fw-bold">Ceiling also needs painting?</label>
+                                <select name="ceiling_painting" class="form-select form-select-sm">
+                                    <option value="Yes">Yes</option>
+                                    <option value="No" selected>No</option>
+                                </select>
                             </div>
                         </div>
 
                         <!-- Plumbing / Electrical Fields -->
                         <div id="handymanFields" class="service-fields d-none">
                             <div class="mb-2">
-                                <label class="form-label small fw-bold">{{ t('contact.office') }}</label>
-                                <input type="text" id="handymanAddressInput" name="handyman_property_address" class="form-control form-control-sm" value="Torstraße, Berlin">
+                                <label class="form-label small fw-bold">Property Address</label>
+                                <input type="text" id="handymanAddressInput" name="handyman_property_address" class="form-control form-control-sm" placeholder="Torstraße, Berlin">
                             </div>
                             <div class="mb-2">
                                 <label class="form-label small fw-bold">{{ t('instant_quote.problem_desc') }}</label>
-                                <input type="text" name="problem_description" class="form-control form-control-sm" value="Leaky faucet in bathroom">
+                                <input type="text" name="problem_description" class="form-control form-control-sm" placeholder="">
                             </div>
                         </div>
                     </div>
 
+                    <!-- Photo / Document Upload -->
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Photo / Document Attachment <span class="text-muted font-weight-normal">(Optional)</span></label>
+                        <input type="file" name="attachment" class="form-control form-control-sm" accept="image/*,.pdf">
+                    </div>
+
                     <!-- Additional Notes & Discount -->
-                    <div class="row g-2 mb-3">
+                    <div class="row g-2 mb-4">
                         <div class="col-md-6">
                             <label class="form-label small fw-bold">{{ t('instant_quote.discount') }}</label>
                             <select name="discount_type" class="form-select form-select-sm">
@@ -187,28 +239,60 @@
                             </select>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label small fw-bold">{{ t('instant_quote.problem_desc') }}</label>
-                            <input type="text" name="additional_notes" class="form-control form-control-sm" placeholder="e.g. fragile piano or parking tips">
+                            <label class="form-label small fw-bold">Additional Notes / Instructions</label>
+                            <input type="text" name="additional_notes" class="form-control form-control-sm" placeholder="">
                         </div>
                     </div>
 
-                    <button type="submit" class="btn btn-primary btn-lg w-100 fw-bold shadow-sm">
-                        <span id="quoteSpinner" class="spinner-border spinner-border-sm me-2 htmx-indicator" role="status"></span>
-                        {{ t('instant_quote.calculate_button') }} <i class="bi bi-calculator me-1"></i>
+                    <button type="submit" class="btn btn-primary btn-lg w-100 fw-bold shadow-sm py-3">
+                        <i class="bi bi-file-earmark-text-fill me-2"></i>Submit Free Quote Request
                     </button>
                 </form>
             </div>
         </div>
 
-        <!-- Right Column: Result Output Container -->
-        <div class="col-lg-6" id="quoteResult">
-            <div class="card card-custom p-5 text-center text-muted h-100 d-flex align-items-center justify-content-center border-dashed">
-                <i class="bi bi-calculator display-1 text-primary opacity-50 mb-3"></i>
-                <h4 class="fw-bold text-dark">{{ t('instant_quote.header_title') }}</h4>
-                <p class="small mb-0">{{ t('instant_quote.header_subtitle') }}</p>
+        <!-- Right Column: Reassuring Quotation Guarantee Info -->
+        <div class="col-lg-5">
+            <div class="card card-custom p-4 bg-white shadow-sm h-100">
+                <h5 class="fw-bold mb-3 text-dark"><i class="bi bi-shield-check text-warning me-2 fs-4"></i>Why Request a Quote With Us?</h5>
+                
+                <div class="d-flex align-items-start mb-3">
+                    <i class="bi bi-check-circle-fill text-success fs-5 me-3 mt-1"></i>
+                    <div>
+                        <h6 class="fw-bold mb-1">Fixed Price Guarantee</h6>
+                        <p class="small text-muted mb-0">No hidden fees or unexpected charges. The quotation you receive is 100% binding.</p>
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-start mb-3">
+                    <i class="bi bi-check-circle-fill text-success fs-5 me-3 mt-1"></i>
+                    <div>
+                        <h6 class="fw-bold mb-1">Fast Response Time</h6>
+                        <p class="small text-muted mb-0">Our Berlin support team reviews requests promptly and responds with your official quote.</p>
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-start mb-3">
+                    <i class="bi bi-check-circle-fill text-success fs-5 me-3 mt-1"></i>
+                    <div>
+                        <h6 class="fw-bold mb-1">Fully Insured Services</h6>
+                        <p class="small text-muted mb-0">All moving, handyman, and renovation jobs are covered by comprehensive property insurance.</p>
+                    </div>
+                </div>
+
+                <div class="p-3 rounded-3 mt-auto" style="background: rgba(197, 160, 89, 0.1); border: 1px solid rgba(197, 160, 89, 0.3);">
+                    <div class="d-flex align-items-center">
+                        <i class="bi bi-headset text-gold fs-2 me-3" style="color: #c5a059;"></i>
+                        <div>
+                            <h6 class="fw-bold mb-1" style="color: #0f172a;">Need Immediate Assistance?</h6>
+                            <small class="text-muted">Call us directly at <strong>+49 176 37686587</strong></small>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
+    {% endif %}
 </div>
 
 <script>
@@ -228,6 +312,13 @@
             document.getElementById('handymanFields').classList.remove('d-none');
         }
     }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const selectEl = document.getElementById('serviceTypeSelect');
+        if (selectEl) {
+            toggleServiceFields(selectEl.value);
+        }
+    });
 </script>
 
 {% if google_maps_api_key %}

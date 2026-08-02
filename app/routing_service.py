@@ -117,7 +117,7 @@ class GoogleMapsRoutingProvider(BaseRoutingProvider):
             "Content-Type": "application/json",
             "X-Goog-Api-Key": self.api_key or "",
             "X-Goog-FieldMask": "routes.duration,routes.distanceMeters,routes.legs",
-            "User-Agent": "EverHome-Platform/1.0",
+            "User-Agent": "NRPropertyServices-Platform/1.0",
         }
         body = {
             "origin": {"address": origin},

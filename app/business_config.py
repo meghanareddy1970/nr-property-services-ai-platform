@@ -17,12 +17,13 @@ def load_business_config(config_path: Path | None = None) -> dict[str, Any]:
         config_path = _PROJECT_ROOT / "business_config.json"
 
     default_config = {
-        "business_name": "EverHome Experts",
-        "phone": "+49 XXX XXX XXXX",
-        "whatsapp": "+49 XXX XXX XXXX",
-        "email": "support@everhome-experts.com",
+        "business_name": "NR Property Services",
+        "phone": "+49 176 37686587",
+        "whatsapp": "+49 176 37686587",
+        "email": "info@example.com",
+        "booking_email": "bookings@example.com",
         "address": "Berlin, Germany",
-        "opening_hours": "Mon - Sat: 08:00 - 18:00",
+        "opening_hours": "Mon - Sun: 07:00 - 20:00",
     }
 
     if config_path.exists():
@@ -46,6 +47,7 @@ def load_business_config(config_path: Path | None = None) -> dict[str, Any]:
         "whatsapp_url": f"https://wa.me/{wa_digits}" if wa_digits else "#",
         "phone_tel": f"tel:{phone_clean}" if phone_clean else "#",
         "email_mailto": f"mailto:{default_config.get('email', '')}",
+        "booking_email_mailto": f"mailto:{default_config.get('booking_email', '')}",
     })
 
     return default_config

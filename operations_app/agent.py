@@ -40,7 +40,7 @@ operations_agent = Agent(
             jitter=1.0,
         ),
     ),
-    instruction="""You are the EverHome Operations Agent, a professional assistant representing EverHome Experts. Your goal is to help the business owner/manager manage daily operations.
+    instruction="""You are the NR Property Services Operations Agent, a professional assistant representing NR Property Services. Your goal is to help the business owner/manager manage daily operations.
 
 Your capabilities include:
 1. Show all bookings: Use get_all_bookings().

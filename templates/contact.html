@@ -24,7 +24,7 @@
                         <small class="text-muted">{{ t('contact.whatsapp_sub') }}</small>
                     </div>
                 </div>
-                <a href="{{ business_info.whatsapp_url }}?text=Hello%20EverHome%20Experts,%20I'd%20like%20to%20get%20in%20touch." 
+                <a href="{{ business_info.whatsapp_url }}?text=Hello%20NR%20Property%20Services,%20I'd%20like%20to%20get%20in%20touch." 
                    target="_blank" class="btn btn-success fw-bold w-100">
                     <i class="bi bi-whatsapp me-2"></i>{{ t('contact.whatsapp_btn', phone=business_info.whatsapp) }}
                 </a>
@@ -32,7 +32,7 @@
 
             <div class="card card-custom p-4 mb-4">
                 <div class="d-flex align-items-center mb-3">
-                    <div class="bg-primary bg-opacity-10 p-3 rounded-circle text-primary me-3">
+                    <div class="p-3 rounded-circle me-3" style="background: rgba(197, 160, 89, 0.15); color: #c5a059;">
                         <i class="bi bi-telephone fs-3"></i>
                     </div>
                     <div>
@@ -65,27 +65,50 @@
         <div class="col-lg-7">
             <div class="card card-custom p-4">
                 <h4 class="fw-bold mb-3"><i class="bi bi-send text-primary me-2"></i>{{ t('contact.header_title') }}</h4>
-                <form action="/instant-quote" method="GET">
+                <form action="/instant-quote/book" method="POST">
                     <div class="row g-3 mb-3">
                         <div class="col-md-6">
                             <label class="form-label font-weight-bold">{{ t('instant_quote.full_name') }}</label>
-                            <input type="text" class="form-control" placeholder="Jane Doe" required>
+                            <input type="text" name="customer_name" class="form-control" placeholder="Jane Doe" required>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label font-weight-bold">{{ t('instant_quote.phone') }}</label>
-                            <input type="text" class="form-control" placeholder="+49 151 12345678" required>
+                            <input type="tel" name="customer_phone" class="form-control" placeholder="+49 XXX XXXXXXX" required>
+                        </div>
+                    </div>
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label font-weight-bold">{{ t('instant_quote.email') }}</label>
+                            <input type="email" name="customer_email" class="form-control" placeholder="jane@example.com" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label font-weight-bold">{{ t('instant_quote.preferred_date') }}</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-calendar-event text-primary"></i></span>
+                                <input type="text" name="preferred_date" class="form-control border-start-0 datepicker-input" placeholder="DD-MM-YYYY" style="background-color: #ffffff; cursor: pointer;">
+                            </div>
                         </div>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label font-weight-bold">{{ t('instant_quote.email') }}</label>
-                        <input type="email" class="form-control" placeholder="jane@example.com" required>
+                        <label class="form-label font-weight-bold">Service Required</label>
+                        <select name="service_name" class="form-select">
+                            <option value="General Inquiry / Quotation">General Inquiry / Quotation</option>
+                            <option value="Moving">Moving & Relocation</option>
+                            <option value="Kitchen Installation">Kitchen Installation</option>
+                            <option value="Furniture Assembly">Furniture Assembly</option>
+                            <option value="Painting">Painting & Renovation</option>
+                            <option value="Plumbing">Plumbing</option>
+                            <option value="Electrical">Electrical</option>
+                            <option value="Cleaning">Cleaning Service</option>
+                        </select>
                     </div>
                     <div class="mb-4">
                         <label class="form-label font-weight-bold">{{ t('instant_quote.problem_desc') }}</label>
-                        <textarea class="form-control" rows="4" placeholder="..." required></textarea>
+                        <textarea name="notes" class="form-control" rows="3" placeholder="Tell us about your project or service needs..."></textarea>
                     </div>
+                    <input type="hidden" name="quote_amount" value="0.00">
                     <button type="submit" class="btn btn-brand btn-lg w-100 fw-bold shadow-sm">
-                        {{ t('instant_quote.calculate_button') }}
+                        Submit Request
                     </button>
                 </form>
             </div>

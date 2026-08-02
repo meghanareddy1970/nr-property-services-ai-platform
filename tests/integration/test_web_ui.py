@@ -1,5 +1,6 @@
 """Integration tests for Web UI router in app/web_ui.py."""
 
+import os
 from pathlib import Path
 import shutil
 import pytest
@@ -27,14 +28,20 @@ def test_login_and_authentication(client: TestClient) -> None:
     # Login page
     login_page = client.get("/login")
     assert login_page.status_code == 200
-    assert "EverHome Dashboard" in login_page.text
+    assert "NR Property Services Dashboard" in login_page.text
 
     # Invalid login
     bad_login = client.post("/login", data={"username": "wrong", "password": "bad"})
     assert bad_login.status_code == 400
 
-    # Successful login
-    valid_login = client.post("/login", data={"username": "owner", "password": "password"}, follow_redirects=False)
+    # Successful login using configured env credentials
+    expected_user = os.getenv("OWNER_USERNAME", "owner")
+    expected_pass = os.getenv("OWNER_PASSWORD", "password")
+    valid_login = client.post(
+        "/login",
+        data={"username": expected_user, "password": expected_pass},
+        follow_redirects=False,
+    )
     assert valid_login.status_code == 303
     assert valid_login.headers["location"] == "/dashboard"
 

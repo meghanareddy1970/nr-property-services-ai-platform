@@ -1,4 +1,4 @@
-# EverHome Experts — Multi-Agent AI Operations Platform
+# NR Property Services — Multi-Agent AI Operations Platform
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![Framework](https://img.shields.io/badge/AI_Framework-Google_ADK_v2-4285F4.svg)](https://github.com/google-genai/adk-docs)
@@ -7,19 +7,9 @@
 [![Tests](https://img.shields.io/badge/Tests-146%20Passed-brightgreen.svg)](tests/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-# EverHome Experts
-
 AI-powered multi-agent business management platform for moving and home services, built with Google ADK, FastAPI, Gemini, RAG, and Google Cloud Run.
 
 ## Live Demo
-
-🌐 **Customer Portal**  
-https://everhome-experts-260636753642.europe-west3.run.app
-
-📊 **Owner Dashboard**  
-https://everhome-experts-260636753642.europe-west3.run.app/dashboard
-
-> Deployed on **Google Cloud Run** using Docker and FastAPI.
 
 The system combines **Google ADK multi-agent orchestration**, **FastAPI web services**, **ChromaDB vector retrieval (RAG)**, **ReportLab document generation**, and **Google Maps API distance routing** into a cohesive solution for both customers and business executives.
 
@@ -64,17 +54,20 @@ The system combines **Google ADK multi-agent orchestration**, **FastAPI web serv
 - [AI Agent Architecture](#ai-agent-architecture)
 - [RAG Pipeline](#rag-pipeline)
 - [Installation](#installation)
-- [Environment Variables](#environment-variables)
+- [Environment Setup & Variables](#environment-setup--variables)
 - [Running the Application](#running-the-application)
 - [Running Tests](#running-tests)
+- [Deployment Guide](#deployment-guide)
+- [Security Notice](#security-notice)
 - [Future Improvements](#future-improvements)
+- [Contributors](#contributors)
 - [License](#license)
 
 ---
 
 ## Overview
 
-EverHome Experts is a multi-agent AI platform built with Google ADK, FastAPI, and Gemini models to automate customer intake, quotation generation, operations management, billing, analytics, and knowledge-based customer support for a home services business.
+NR Property Services is a multi-agent AI platform built with Google ADK, FastAPI, and Gemini models to automate customer intake, quotation generation, operations management, billing, analytics, and knowledge-based customer support for a home services business.
 
 The platform combines conversational AI with operational workflows, enabling customers to request services while providing business owners with tools for scheduling, invoicing, analytics, and multilingual customer support.
 
@@ -342,22 +335,43 @@ flowchart LR
 
 ---
 
-## Environment Variables
+## Environment Setup & Variables
 
-Create a `.env` file in the project root directory with the following variables:
+A template configuration file `.env.example` is provided in the repository root. Copy it to `.env` to configure your environment variables:
+
+```bash
+cp .env.example .env
+```
+
+Open `.env` and populate your required credentials:
 
 ```ini
 # Google Gemini & Vertex AI Credentials
-GOOGLE_API_KEY=your_gemini_api_key_here
-GOOGLE_GENAI_USE_ENTERPRISE=true
+GEMINI_API_KEY=your_gemini_api_key_here
+GOOGLE_API_KEY=your_google_api_key_here
+GOOGLE_GENAI_USE_VERTEXAI=False
+GOOGLE_CLOUD_PROJECT=your_gcp_project_id_here
+GOOGLE_CLOUD_LOCATION=global
 
-# Optional: Google Maps Routes / Places API Key (for distance calculation)
+# Google Maps Routes & Places API (For distance calculation)
 GOOGLE_MAPS_API_KEY=your_google_maps_api_key_here
+
+# Email Notification Configuration (Resend API)
+RESEND_API_KEY=your_resend_api_key_here
+BOOKING_NOTIFICATION_EMAIL=bookings@example.com
+SENDER_EMAIL=notifications@example.com
+
+# Owner Executive Dashboard Authentication
+OWNER_USERNAME=admin
+OWNER_PASSWORD=your_secure_password_here
 
 # Optional: Server Configuration
 ALLOW_ORIGINS=http://localhost:8000,http://127.0.0.1:8000
 LOGS_BUCKET_NAME=your_gcs_logs_bucket_name
 ```
+
+> [!IMPORTANT]
+> **Production Credentials**: Live API keys, passwords, and private tokens are strictly isolated in `.env` and are **never committed** to version control.
 
 ---
 
@@ -375,11 +389,12 @@ Once started, access the web interfaces:
 - **Instant Quote Calculator:** http://127.0.0.1:8000/quote
 - **Executive Owner Dashboard:** http://127.0.0.1:8000/dashboard
 - **Interactive API Documentation (Swagger):** http://127.0.0.1:8000/docs
+
 ---
 
 ## Running Tests
 
-The repository includes a comprehensive unit and integration test suite with **100% test isolation** (tests run against isolated temporary databases and never alter `bookings.db`).
+The repository includes a comprehensive unit and integration test suite with **100% test isolation** (tests run against isolated temporary databases and never alter production data).
 
 Run the full test suite with Pytest:
 
@@ -398,6 +413,55 @@ uv run pytest tests/integration
 
 ---
 
+## Deployment Guide
+
+### Local Container Deployment (Docker)
+
+1. **Build the Docker Image**:
+   ```bash
+   docker build -t everhome-experts .
+   ```
+
+2. **Run the Container**:
+   ```bash
+   docker run -d -p 8000:8000 --env-file .env everhome-experts
+   ```
+
+3. **Verify Deployment**:
+   Access http://localhost:8000/ to view the running application.
+
+### Google Cloud Run Deployment
+
+The platform is designed for containerized serverless deployment on Google Cloud Run:
+
+1. **Submit Build to Container Registry**:
+   ```bash
+   gcloud builds submit --tag gcr.io/YOUR_GCP_PROJECT_ID/everhome-experts
+   ```
+
+2. **Deploy Service to Cloud Run**:
+   ```bash
+   gcloud run deploy everhome-experts \
+     --image gcr.io/YOUR_GCP_PROJECT_ID/everhome-experts \
+     --platform managed \
+     --region europe-west3 \
+     --allow-unauthenticated \
+     --set-env-vars "GOOGLE_CLOUD_PROJECT=YOUR_GCP_PROJECT_ID,GOOGLE_CLOUD_LOCATION=global"
+   ```
+
+3. **Configure Environment Secrets**:
+   Mount environment secrets securely using Google Secret Manager or Cloud Run secret environment variables.
+
+---
+
+## Security Notice
+
+- **Secret Isolation**: Live credentials, API keys, and production tokens are strictly excluded from version control via `.gitignore`.
+- **Environment Template**: A `.env.example` template is provided in the repository root. Developers must instantiate their own local `.env` file prior to running the application.
+- **No Production Data**: All database instances and generated PDF artifacts in this repository use transient test fixtures and synthetic data.
+
+---
+
 ## Future Improvements
 
 - **Authentication & Multi-Tenancy**: Upgrade owner login from session cookie verification to password hashing (Argon2/Bcrypt) and role-based multi-tenant authentication.
@@ -407,6 +471,12 @@ uv run pytest tests/integration
 
 ---
 
+## Contributors
+
+- **Meghana Annapureddy** — *AI & Software Engineer* — [GitHub](https://github.com/meghanareddy1970)
+
+---
+
 ## License
 
-This project is licensed under the Apache License 2.0 - see the header notice in individual source files for details.
+This project is licensed under the Apache License 2.0. See the [LICENSE](LICENSE) file for details.

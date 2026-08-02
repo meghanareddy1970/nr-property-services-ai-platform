@@ -6,12 +6,41 @@
 <style>
     .hero-section {
         position: relative;
-        background: linear-gradient(135deg, rgba(15, 23, 42, 0.88) 0%, rgba(30, 41, 59, 0.85) 50%, rgba(30, 64, 175, 0.85) 100%),
+        background: linear-gradient(135deg, rgba(11, 19, 43, 0.95) 0%, rgba(15, 23, 42, 0.90) 50%, rgba(30, 41, 59, 0.92) 100%),
                     url('/static/images/hero_background.png') center/cover no-repeat;
         color: white;
         padding: 6rem 0 7rem 0;
         border-radius: 0 0 36px 36px;
-        box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+        box-shadow: 0 10px 40px rgba(0,0,0,0.25);
+    }
+    .hero-heading {
+        font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        line-height: 1.18;
+    }
+    .hero-service-line {
+        font-size: 0.85rem;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: #e6c687;
+        border-color: rgba(197, 160, 89, 0.35) !important;
+        background: rgba(15, 23, 42, 0.6) !important;
+        white-space: normal !important;
+        word-break: break-word;
+        max-width: 100%;
+        display: inline-block;
+        line-height: 1.5;
+        text-align: center;
+    }
+    @media (max-width: 575.98px) {
+        .hero-service-line {
+            font-size: 0.72rem;
+            letter-spacing: 0.08em;
+            padding-left: 0.75rem !important;
+            padding-right: 0.75rem !important;
+        }
     }
     .trust-badge-card {
         background: rgba(255, 255, 255, 0.12);
@@ -20,6 +49,8 @@
         border-radius: 12px;
         padding: 0.85rem 1.1rem;
         transition: transform 0.2s, background-color 0.2s;
+        min-width: 0;
+        overflow: hidden;
     }
     .trust-badge-card:hover {
         transform: translateY(-3px);
@@ -51,23 +82,28 @@
     <div class="container">
         <div class="row align-items-center g-5">
             <div class="col-lg-7">
-                <!-- Location Tag -->
+                <!-- Service Line -->
                 <div class="mb-3">
-                    <span class="badge bg-primary bg-opacity-25 text-info px-3 py-2 rounded-pill fs-6 border border-info border-opacity-25">
-                        <i class="bi bi-geo-alt-fill text-warning me-1"></i>{{ t('home.location_badge') }}
+                    <span class="badge px-3 py-2 rounded-pill hero-service-line border">
+                        <i class="bi bi-geo-alt-fill me-1" style="color: #c5a059;"></i>{{ t('home.service_line') }}
                     </span>
                 </div>
 
-                <!-- Headline & Subheadline -->
-                <h1 class="display-3 fw-bold mb-3 text-white tracking-tight">{{ t('home.hero_headline') }}</h1>
-                <p class="lead fs-4 text-slate-200 mb-4 fw-normal" style="color: #e2e8f0;">“{{ t('home.hero_subheadline') }}”</p>
+                <!-- Headline & Supporting Text -->
+                <h1 class="hero-heading display-3 fw-bold mb-3 text-white">
+                    {{ t('home.hero_headline_1') }}<br>
+                    <span style="color: #e6c687;">{{ t('home.hero_headline_2') }}</span>
+                </h1>
+                <p class="lead fs-4 text-slate-200 mb-4 fw-normal" style="color: #e2e8f0;">
+                    {{ t('home.hero_supporting_1') }}
+                </p>
                 
                 <!-- Primary & Secondary CTAs -->
                 <div class="d-flex flex-column flex-sm-row gap-3 mb-5">
                     <a href="/instant-quote" class="btn btn-primary btn-lg px-4 py-3 fw-bold shadow-lg">
-                        <i class="bi bi-calculator-fill me-2"></i>{{ t('home.get_free_quote') }}
+                        <i class="bi bi-file-earmark-text-fill me-2"></i>{{ t('home.get_free_quote') }}
                     </a>
-                    <a href="{{ business_info.whatsapp_url }}?text=Hello%20EverHome%20Experts,%20I'd%20like%20a%20free%20consultation%20for%20a%20service." 
+                    <a href="{{ business_info.whatsapp_url }}?text=Hello%20NR%20Property%20Services,%20I'd%20like%20a%20free%20consultation%20for%20a%20service." 
                        target="_blank" class="btn btn-success btn-lg px-4 py-3 fw-bold shadow-lg">
                         <i class="bi bi-whatsapp me-2"></i>{{ t('home.whatsapp_us') }}
                     </a>
@@ -75,40 +111,40 @@
 
                 <!-- Trust Badges Row -->
                 <div class="row g-3">
-                    <div class="col-6 col-sm-3">
+                    <div class="col-12 col-sm-6 col-md-3">
                         <div class="trust-badge-card d-flex align-items-center">
-                            <i class="bi bi-shield-check text-warning fs-3 me-2"></i>
-                            <div>
+                            <i class="bi bi-shield-check text-warning fs-3 me-2 flex-shrink-0"></i>
+                            <div class="min-w-0">
                                 <h6 class="fw-bold mb-0 text-white small">{{ t('home.trust.fully_insured') }}</h6>
                                 <small class="text-white-50" style="font-size: 0.75rem;">{{ t('home.trust.covered') }}</small>
                             </div>
                         </div>
                     </div>
 
-                    <div class="col-6 col-sm-3">
+                    <div class="col-12 col-sm-6 col-md-3">
                         <div class="trust-badge-card d-flex align-items-center">
-                            <i class="bi bi-cash-coin text-success fs-3 me-2"></i>
-                            <div>
+                            <i class="bi bi-cash-coin text-success fs-3 me-2 flex-shrink-0"></i>
+                            <div class="min-w-0">
                                 <h6 class="fw-bold mb-0 text-white small">{{ t('home.trust.fixed_pricing') }}</h6>
                                 <small class="text-white-50" style="font-size: 0.75rem;">{{ t('home.trust.no_surprises') }}</small>
                             </div>
                         </div>
                     </div>
 
-                    <div class="col-6 col-sm-3">
+                    <div class="col-12 col-sm-6 col-md-3">
                         <div class="trust-badge-card d-flex align-items-center">
-                            <i class="bi bi-lightning-charge text-info fs-3 me-2"></i>
-                            <div>
+                            <i class="bi bi-lightning-charge text-info fs-3 me-2 flex-shrink-0"></i>
+                            <div class="min-w-0">
                                 <h6 class="fw-bold mb-0 text-white small">{{ t('home.trust.same_day') }}</h6>
                                 <small class="text-white-50" style="font-size: 0.75rem;">{{ t('home.trust.express_crew') }}</small>
                             </div>
                         </div>
                     </div>
 
-                    <div class="col-6 col-sm-3">
+                    <div class="col-12 col-sm-6 col-md-3">
                         <div class="trust-badge-card d-flex align-items-center">
-                            <i class="bi bi-people-fill text-primary fs-3 me-2"></i>
-                            <div>
+                            <i class="bi bi-people-fill text-primary fs-3 me-2 flex-shrink-0"></i>
+                            <div class="min-w-0">
                                 <h6 class="fw-bold mb-0 text-white small">{{ t('home.trust.happy_customers') }}</h6>
                                 <small class="text-white-50" style="font-size: 0.75rem;">{{ t('home.trust.happy_clients') }}</small>
                             </div>
@@ -117,34 +153,47 @@
                 </div>
             </div>
 
-            <!-- Instant Estimator Quick Card -->
+            <!-- Free Quotation Request Card -->
             <div class="col-lg-5">
                 <div class="card card-custom p-4 bg-white text-dark shadow-lg border-0">
                     <div class="card-body">
                         <div class="d-flex align-items-center mb-3">
-                            <div class="bg-primary bg-opacity-10 p-2 rounded-circle text-primary me-2">
-                                <i class="bi bi-calculator-fill fs-4"></i>
+                            <div class="p-2 rounded-circle me-2" style="background: rgba(197, 160, 89, 0.15); color: #c5a059;">
+                                <i class="bi bi-file-earmark-text-fill fs-4"></i>
                             </div>
-                            <h4 class="fw-bold mb-0 text-dark">{{ t('home.calculator.title') }}</h4>
+                            <h4 class="fw-bold mb-0 text-dark">Request Free Quote</h4>
                         </div>
-                        <p class="text-muted small mb-4">{{ t('home.calculator.subtitle') }}</p>
+                        <p class="text-muted small mb-3">Get a fast, fixed price quotation tailored to your property requirements.</p>
                         
                         <form action="/instant-quote" method="GET">
+                            <div class="mb-2">
+                                <label class="form-label font-weight-bold small text-uppercase mb-1">Full Name</label>
+                                <input type="text" name="customer_name" class="form-control form-control-sm" placeholder="Your Full Name" required>
+                            </div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-6">
+                                    <label class="form-label font-weight-bold small text-uppercase mb-1">Phone</label>
+                                    <input type="tel" name="phone_number" class="form-control form-control-sm" placeholder="+49 XXX XXXXXXX" required>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label font-weight-bold small text-uppercase mb-1">Email</label>
+                                    <input type="email" name="email" class="form-control form-control-sm" placeholder="info@example.de" required>
+                                </div>
+                            </div>
                             <div class="mb-3">
-                                <label class="form-label font-weight-bold small text-uppercase">{{ t('home.calculator.category_label') }}</label>
-                                <select name="service" class="form-select py-2">
+                                <label class="form-label font-weight-bold small text-uppercase mb-1">Service Type</label>
+                                <select name="service" class="form-select form-select-sm">
                                     <option value="Moving">{{ t('service_options.moving') }}</option>
-                                    <option value="Cleaning">{{ t('service_options.cleaning') }}</option>
                                     <option value="Kitchen Installation">{{ t('service_options.kitchen') }}</option>
                                     <option value="Furniture Assembly">{{ t('service_options.furniture') }}</option>
                                     <option value="Painting">{{ t('service_options.painting') }}</option>
                                     <option value="Plumbing">{{ t('service_options.plumbing') }}</option>
                                     <option value="Electrical">{{ t('service_options.electrical') }}</option>
+                                    <option value="Cleaning">{{ t('service_options.cleaning') }}</option>
                                 </select>
                             </div>
-
-                            <button type="submit" class="btn btn-primary w-100 py-3 fw-bold shadow-sm fs-6">
-                                {{ t('home.calculator.button') }} <i class="bi bi-arrow-right ms-1"></i>
+                            <button type="submit" class="btn btn-primary w-100 py-2.5 fw-bold shadow-sm fs-6">
+                                Continue <i class="bi bi-arrow-right ms-1"></i>
                             </button>
                         </form>
                     </div>
@@ -164,7 +213,7 @@
         </div>
 
         <div class="row g-4">
-            <!-- Moving Card -->
+            <!-- 1. Moving Card -->
             <div class="col-md-4">
                 <div class="card feature-card p-4 h-100">
                     <div class="service-badge bg-primary bg-opacity-10 text-primary mb-3">
@@ -176,19 +225,7 @@
                 </div>
             </div>
 
-            <!-- Cleaning Card -->
-            <div class="col-md-4">
-                <div class="card feature-card p-4 h-100">
-                    <div class="service-badge bg-info bg-opacity-10 text-info mb-3">
-                        <i class="bi bi-sparkles"></i>
-                    </div>
-                    <h5 class="fw-bold">{{ t('home.services.cleaning_title') }}</h5>
-                    <p class="text-muted small">{{ t('home.services.cleaning_desc') }}</p>
-                    <a href="/instant-quote?service=Cleaning" class="fw-bold text-decoration-none mt-auto text-info">{{ t('home.services.cleaning_link') }} <i class="bi bi-arrow-right"></i></a>
-                </div>
-            </div>
-
-            <!-- Kitchen Installation Card -->
+            <!-- 2. Kitchen Assembly Card -->
             <div class="col-md-4">
                 <div class="card feature-card p-4 h-100">
                     <div class="service-badge bg-warning bg-opacity-10 text-warning mb-3">
@@ -200,7 +237,7 @@
                 </div>
             </div>
 
-            <!-- Furniture Assembly Card -->
+            <!-- 3. Furniture Assembly Card -->
             <div class="col-md-4">
                 <div class="card feature-card p-4 h-100">
                     <div class="service-badge bg-success bg-opacity-10 text-success mb-3">
@@ -212,7 +249,7 @@
                 </div>
             </div>
 
-            <!-- Painting Card -->
+            <!-- 4. Painting Card -->
             <div class="col-md-4">
                 <div class="card feature-card p-4 h-100">
                     <div class="service-badge bg-danger bg-opacity-10 text-danger mb-3">
@@ -224,15 +261,39 @@
                 </div>
             </div>
 
-            <!-- Plumbing & Electrical Card -->
+            <!-- 5. Plumbing Card -->
             <div class="col-md-4">
                 <div class="card feature-card p-4 h-100">
                     <div class="service-badge bg-secondary bg-opacity-10 text-dark mb-3">
                         <i class="bi bi-wrench"></i>
                     </div>
-                    <h5 class="fw-bold">{{ t('home.services.handyman_title') }}</h5>
-                    <p class="text-muted small">{{ t('home.services.handyman_desc') }}</p>
-                    <a href="/instant-quote?service=Plumbing" class="fw-bold text-decoration-none mt-auto text-dark">{{ t('home.services.handyman_link') }} <i class="bi bi-arrow-right"></i></a>
+                    <h5 class="fw-bold">Plumbing Services</h5>
+                    <p class="text-muted small">Emergency pipe repair, siphon unclogging, tap replacement, and bathroom fixture maintenance.</p>
+                    <a href="/instant-quote?service=Plumbing" class="fw-bold text-decoration-none mt-auto text-dark">Get Plumbing Quote <i class="bi bi-arrow-right"></i></a>
+                </div>
+            </div>
+
+            <!-- 6. Electrical Card -->
+            <div class="col-md-4">
+                <div class="card feature-card p-4 h-100">
+                    <div class="service-badge bg-secondary bg-opacity-10 text-dark mb-3">
+                        <i class="bi bi-lightning-charge"></i>
+                    </div>
+                    <h5 class="fw-bold">Electrical Services</h5>
+                    <p class="text-muted small">Professional installation of lamps, chandeliers, light switches, power sockets, and electrical repairs.</p>
+                    <a href="/instant-quote?service=Electrical" class="fw-bold text-decoration-none mt-auto text-dark">Get Electrical Quote <i class="bi bi-arrow-right"></i></a>
+                </div>
+            </div>
+
+            <!-- 7. Professional Cleaning Card -->
+            <div class="col-md-4">
+                <div class="card feature-card p-4 h-100">
+                    <div class="service-badge bg-info bg-opacity-10 text-info mb-3">
+                        <i class="bi bi-sparkles"></i>
+                    </div>
+                    <h5 class="fw-bold">{{ t('home.services.cleaning_title') }}</h5>
+                    <p class="text-muted small">{{ t('home.services.cleaning_desc') }}</p>
+                    <a href="/instant-quote?service=Cleaning" class="fw-bold text-decoration-none mt-auto text-info">{{ t('home.services.cleaning_link') }} <i class="bi bi-arrow-right"></i></a>
                 </div>
             </div>
         </div>
@@ -248,7 +309,7 @@
             <a href="{{ business_info.phone_tel }}" class="btn btn-light btn-lg px-4 fw-bold text-primary">
                 <i class="bi bi-telephone-fill me-2"></i>{{ t('home.cta.call', phone=business_info.phone) }}
             </a>
-            <a href="{{ business_info.whatsapp_url }}?text=Hello%20EverHome%20Experts,%20I'd%20like%20an%20urgent%20service." 
+            <a href="{{ business_info.whatsapp_url }}?text=Hello%20NR%20Property%20Services,%20I'd%20like%20an%20urgent%20service." 
                target="_blank" class="btn btn-success btn-lg px-4 fw-bold">
                 <i class="bi bi-whatsapp me-2"></i>{{ t('home.whatsapp_us') }}
             </a>

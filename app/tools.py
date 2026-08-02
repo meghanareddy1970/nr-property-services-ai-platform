@@ -8,6 +8,7 @@ from pathlib import Path
 
 from typing import Any
 
+from app.db import connect_db, get_database_type, get_db_connection, init_db
 from app.pricing import calculate_pricing_breakdown
 from app.validation import (
     validate_address,
@@ -25,6 +26,14 @@ from app.validation import (
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _get_connection(db_path: Path | None = None):
+    if db_path is not None and get_database_type() == "sqlite":
+        conn = sqlite3.connect(db_path)
+        conn.row_factory = sqlite3.Row
+        return conn
+    return connect_db()
 
 
 def _get_db_path() -> Path:
@@ -70,271 +79,101 @@ def enforce_db_safety(db_path: Path) -> None:
 
 
 def _init_db(db_path: Path | None = None) -> None:
-    """Initializes the SQLite database and migrates existing JSON/SQLite bookings to the new schema if necessary."""
-    if db_path is None:
-        db_path = _get_db_path()
-    enforce_db_safety(db_path)
-    conn = sqlite3.connect(db_path)
-    try:
-        cursor = conn.cursor()
+    """Initializes the database schema and performs legacy column/table/JSON migration if needed."""
+    init_db()
+    if get_database_type() == "sqlite":
+        if db_path is None:
+            db_path = _get_db_path()
+        conn = _get_connection(db_path)
+        try:
+            cursor = conn.cursor()
+            cursor.execute("PRAGMA table_info(bookings)")
+            cols = [row[1] for row in cursor.fetchall()]
 
-        # Create invoices table if it does not exist
-        cursor.execute("""
-            CREATE TABLE IF NOT EXISTS invoices (
-                invoice_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                booking_id INTEGER,
-                invoice_number TEXT UNIQUE,
-                customer_name TEXT,
-                service_type TEXT,
-                subtotal REAL,
-                discount REAL,
-                discount_type TEXT DEFAULT 'None',
-                tax REAL,
-                total REAL,
-                payment_status TEXT DEFAULT 'Pending',
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                service_details TEXT,
-                assigned_workers TEXT DEFAULT '',
-                assigned_vehicle TEXT DEFAULT '',
-                vat_percentage REAL,
-                invoice_breakdown TEXT,
-                due_date TEXT
-            )
-        """)
-        conn.commit()
+            if cols and "service_details" not in cols:
+                cursor.execute("ALTER TABLE bookings RENAME TO bookings_old")
+                init_db()
+                cursor.execute("""
+                    SELECT id, customer_name, phone_number, service_type, from_address, to_address,
+                           preferred_date, number_of_floors, elevator_available, furniture_quantity,
+                           photos, additional_notes, email, created_at
+                    FROM bookings_old
+                """)
+                old_rows = cursor.fetchall()
+                for r in old_rows:
+                    if r[3] == "Cleaning":
+                        notes = r[11] or ""
+                        property_type = "N/A"
+                        property_size = "N/A"
+                        cleaning_type = "Regular"
+                        m_type = re.search(r"Property Type:\s*([^\n,]+)", notes, re.IGNORECASE)
+                        if m_type:
+                            property_type = m_type.group(1).strip()
+                        m_size = re.search(r"Property Size:\s*([^\n,]+)", notes, re.IGNORECASE)
+                        if m_size:
+                            property_size = m_size.group(1).strip()
+                        m_clean = re.search(r"Cleaning Type:\s*([^\n,]+)", notes, re.IGNORECASE)
+                        if m_clean:
+                            cleaning_type = m_clean.group(1).strip()
 
-        # Check invoices columns for migration
-        cursor.execute("PRAGMA table_info(invoices)")
-        invoice_columns = [row[1] for row in cursor.fetchall()]
-        if invoice_columns:
-            modified = False
-            if "discount_type" not in invoice_columns:
-                cursor.execute(
-                    "ALTER TABLE invoices ADD COLUMN discount_type TEXT DEFAULT 'None'"
-                )
-                modified = True
-            if "service_details" not in invoice_columns:
-                cursor.execute("ALTER TABLE invoices ADD COLUMN service_details TEXT")
-                modified = True
-            if "assigned_workers" not in invoice_columns:
-                cursor.execute(
-                    "ALTER TABLE invoices ADD COLUMN assigned_workers TEXT DEFAULT ''"
-                )
-                modified = True
-            if "assigned_vehicle" not in invoice_columns:
-                cursor.execute(
-                    "ALTER TABLE invoices ADD COLUMN assigned_vehicle TEXT DEFAULT ''"
-                )
-                modified = True
-            if "vat_percentage" not in invoice_columns:
-                cursor.execute("ALTER TABLE invoices ADD COLUMN vat_percentage REAL")
-                modified = True
-            if "invoice_breakdown" not in invoice_columns:
-                cursor.execute("ALTER TABLE invoices ADD COLUMN invoice_breakdown TEXT")
-                modified = True
-            if "due_date" not in invoice_columns:
-                cursor.execute("ALTER TABLE invoices ADD COLUMN due_date TEXT")
-                modified = True
-            if modified:
-                conn.commit()
+                        clean_notes = re.sub(r"\[Cleaning Details\]\s*", "", notes, flags=re.IGNORECASE)
+                        clean_notes = re.sub(r"(Property Type|Property Size|Cleaning Type):\s*[^\n,]+\s*,?\s*", "", clean_notes, flags=re.IGNORECASE).strip()
+                        if clean_notes.startswith("Notes:"):
+                            clean_notes = clean_notes[len("Notes:"):].strip()
 
-            # Populate missing due_dates
-            cursor.execute("SELECT invoice_id, created_at, due_date FROM invoices")
-            rows = cursor.fetchall()
-            for r_id, created_at, due_date in rows:
-                if not due_date:
-                    try:
-                        date_str = created_at.split()[0]
-                        dt = datetime.datetime.strptime(date_str, "%Y-%m-%d")
-                    except Exception:
-                        dt = datetime.datetime.utcnow()
-                    due_dt = dt + datetime.timedelta(days=14)
-                    due_str = due_dt.strftime("%Y-%m-%d")
+                        service_details = {
+                            "property_address": r[4] or "",
+                            "property_type": property_type,
+                            "property_size": property_size,
+                            "cleaning_type": cleaning_type,
+                        }
+                    else:
+                        clean_notes = r[11] or ""
+                        service_details = {
+                            "from_address": r[4] or "",
+                            "to_address": r[5] or "",
+                            "number_of_floors": r[7] or 0,
+                            "elevator_available": bool(r[8]),
+                            "furniture_quantity": r[9] or "",
+                        }
                     cursor.execute(
-                        "UPDATE invoices SET due_date = ? WHERE invoice_id = ?",
-                        (due_str, r_id),
+                        """
+                        INSERT INTO bookings (
+                            id, customer_name, phone_number, email, service_type, preferred_date,
+                            photos, additional_notes, service_details, status, created_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            r[0],
+                            r[1],
+                            r[2],
+                            r[12],
+                            r[3],
+                            r[6],
+                            r[10],
+                            clean_notes,
+                            json.dumps(service_details),
+                            "Pending",
+                            r[13],
+                        ),
                     )
-            conn.commit()
-
-        # Check if the table exists and check its columns
-        cursor.execute("PRAGMA table_info(bookings)")
-        columns = [row[1] for row in cursor.fetchall()]
-
-        if columns:
-            modified = False
-            if "status" not in columns:
-                # If the table exists but lacks the status column, alter it to add the column
-                cursor.execute(
-                    "ALTER TABLE bookings ADD COLUMN status TEXT DEFAULT 'Pending'"
-                )
-                modified = True
-            if "assigned_workers" not in columns:
-                cursor.execute(
-                    "ALTER TABLE bookings ADD COLUMN assigned_workers TEXT DEFAULT ''"
-                )
-                modified = True
-            if "assigned_vehicle" not in columns:
-                cursor.execute(
-                    "ALTER TABLE bookings ADD COLUMN assigned_vehicle TEXT DEFAULT ''"
-                )
-                modified = True
-            if "task_checklist" not in columns:
-                cursor.execute(
-                    'ALTER TABLE bookings ADD COLUMN task_checklist TEXT DEFAULT \'{"workers_assigned": false, "vehicle_assigned": false, "customer_confirmed": false, "materials_prepared": false, "team_dispatched": false, "work_started": false, "work_completed": false, "invoice_generated": false}\''
-                )
-                modified = True
-            if "payment_status" not in columns:
-                cursor.execute(
-                    "ALTER TABLE bookings ADD COLUMN payment_status TEXT DEFAULT 'Unpaid'"
-                )
-                modified = True
-            if "paid_at" not in columns:
-                cursor.execute(
-                    "ALTER TABLE bookings ADD COLUMN paid_at TEXT"
-                )
-                modified = True
-            if modified:
+                cursor.execute("DROP TABLE bookings_old")
                 conn.commit()
-                # Refresh columns list
-                cursor.execute("PRAGMA table_info(bookings)")
-                columns = [row[1] for row in cursor.fetchall()]
+            elif cols:
+                for col_name, col_def in [
+                    ("status", "TEXT DEFAULT 'Pending'"),
+                    ("assigned_workers", "TEXT DEFAULT ''"),
+                    ("assigned_vehicle", "TEXT DEFAULT ''"),
+                    ("task_checklist", "TEXT DEFAULT '{\"workers_assigned\": false, \"vehicle_assigned\": false, \"customer_confirmed\": false, \"materials_prepared\": false, \"team_dispatched\": false, \"work_started\": false, \"work_completed\": false, \"invoice_generated\": false}'"),
+                    ("payment_status", "TEXT DEFAULT 'Unpaid'"),
+                    ("paid_at", "TEXT"),
+                    ("service_details", "TEXT DEFAULT ''"),
+                ]:
+                    if col_name not in cols:
+                        cursor.execute(f"ALTER TABLE bookings ADD COLUMN {col_name} {col_def}")
+                conn.commit()
 
-        if columns and "service_details" not in columns:
-            # Migration needed from old SQLite schema to new SQLite schema
-            cursor.execute("ALTER TABLE bookings RENAME TO bookings_old")
-
-            # Create new table
-            cursor.execute("""
-                CREATE TABLE bookings (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    customer_name TEXT NOT NULL,
-                    phone_number TEXT NOT NULL,
-                    email TEXT,
-                    service_type TEXT NOT NULL,
-                    preferred_date TEXT NOT NULL,
-                    photos TEXT,
-                    additional_notes TEXT,
-                    service_details TEXT NOT NULL,
-                    status TEXT DEFAULT 'Pending',
-                    assigned_workers TEXT DEFAULT '',
-                    assigned_vehicle TEXT DEFAULT '',
-                    task_checklist TEXT DEFAULT '{"workers_assigned": false, "vehicle_assigned": false, "customer_confirmed": false, "materials_prepared": false, "team_dispatched": false, "work_started": false, "work_completed": false, "invoice_generated": false}',
-                    payment_status TEXT DEFAULT 'Unpaid',
-                    paid_at TEXT,
-                    created_at TEXT DEFAULT CURRENT_TIMESTAMP
-                )
-            """)
-
-            # Query all old bookings
-            cursor.execute("""
-                SELECT id, customer_name, phone_number, service_type, from_address, to_address,
-                       preferred_date, number_of_floors, elevator_available, furniture_quantity,
-                       photos, additional_notes, email, created_at
-                FROM bookings_old
-            """)
-            old_rows = cursor.fetchall()
-            for r in old_rows:
-                # Construct service_details for Moving or Cleaning
-                if r[3] == "Cleaning":
-                    notes = r[11] or ""
-                    property_type = "N/A"
-                    property_size = "N/A"
-                    cleaning_type = "Regular"
-                    clean_notes = notes
-                    if notes.startswith("[Cleaning Details]"):
-                        try:
-                            # E.g. "[Cleaning Details] Property Type: Apartment, Property Size: 100sqm, Cleaning Type: Deep\nNotes: <Customer notes>"
-                            header, *rest = notes.split("\n", 1)
-                            clean_notes = rest[0] if rest else ""
-                            if clean_notes.startswith("Notes:"):
-                                clean_notes = clean_notes[len("Notes:") :].strip()
-                            # Parse details
-                            details_part = header.replace(
-                                "[Cleaning Details]", ""
-                            ).strip()
-                            parts = [p.strip() for p in details_part.split(",")]
-                            for part in parts:
-                                if part.startswith("Property Type:"):
-                                    property_type = part.replace(
-                                        "Property Type:", ""
-                                    ).strip()
-                                elif part.startswith("Property Size:"):
-                                    property_size = part.replace(
-                                        "Property Size:", ""
-                                    ).strip()
-                                elif part.startswith("Cleaning Type:"):
-                                    cleaning_type = part.replace(
-                                        "Cleaning Type:", ""
-                                    ).strip()
-                        except Exception:
-                            pass
-
-                    service_details = {
-                        "property_address": r[4],  # Was mapped to from_address
-                        "property_type": property_type,
-                        "property_size": property_size,
-                        "cleaning_type": cleaning_type,
-                    }
-                else:
-                    # Treat as Moving
-                    service_details = {
-                        "from_address": r[4],
-                        "to_address": r[5],
-                        "number_of_floors": r[7],
-                        "elevator_available": bool(r[8]),
-                        "furniture_quantity": r[9],
-                    }
-
-                cursor.execute(
-                    """
-                    INSERT INTO bookings (
-                        id, customer_name, phone_number, email, service_type, preferred_date,
-                        photos, additional_notes, service_details, status, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                    (
-                        r[0],
-                        r[1],
-                        r[2],
-                        r[12],
-                        r[3],
-                        r[6],
-                        r[10],
-                        clean_notes if r[3] == "Cleaning" else r[11],
-                        json.dumps(service_details),
-                        "Pending",
-                        r[13],
-                    ),
-                )
-
-            cursor.execute("DROP TABLE bookings_old")
-            conn.commit()
-
-        elif not columns:
-            # Create new table from scratch
-            cursor.execute("""
-                CREATE TABLE bookings (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    customer_name TEXT NOT NULL,
-                    phone_number TEXT NOT NULL,
-                    email TEXT,
-                    service_type TEXT NOT NULL,
-                    preferred_date TEXT NOT NULL,
-                    photos TEXT,
-                    additional_notes TEXT,
-                    service_details TEXT NOT NULL,
-                    status TEXT DEFAULT 'Pending',
-                    assigned_workers TEXT DEFAULT '',
-                    assigned_vehicle TEXT DEFAULT '',
-                    task_checklist TEXT DEFAULT '{"workers_assigned": false, "vehicle_assigned": false, "customer_confirmed": false, "materials_prepared": false, "team_dispatched": false, "work_started": false, "work_completed": false, "invoice_generated": false}',
-                    payment_status TEXT DEFAULT 'Unpaid',
-                    paid_at TEXT,
-                    created_at TEXT DEFAULT CURRENT_TIMESTAMP
-                )
-            """)
-            conn.commit()
-
-            # Migrate legacy bookings.json if it exists (inserting into new format)
+            # Migrate legacy bookings.json if it exists
             json_path = Path("bookings.json")
             if json_path.exists():
                 try:
@@ -355,12 +194,8 @@ def _init_db(db_path: Path | None = None) -> None:
                                     "from_address": b.get("from_address", ""),
                                     "to_address": b.get("to_address", ""),
                                     "number_of_floors": b.get("number_of_floors", 0),
-                                    "elevator_available": b.get(
-                                        "elevator_available", False
-                                    ),
-                                    "furniture_quantity": b.get(
-                                        "furniture_quantity", ""
-                                    ),
+                                    "elevator_available": b.get("elevator_available", False),
+                                    "furniture_quantity": b.get("furniture_quantity", ""),
                                 }
                             cursor.execute(
                                 """
@@ -368,7 +203,7 @@ def _init_db(db_path: Path | None = None) -> None:
                                     customer_name, phone_number, email, service_type, preferred_date,
                                     photos, additional_notes, service_details
                                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                            """,
+                                """,
                                 (
                                     b.get("customer_name"),
                                     b.get("phone_number"),
@@ -385,8 +220,10 @@ def _init_db(db_path: Path | None = None) -> None:
                     json_path.rename(backup_path)
                 except Exception:
                     pass
-    finally:
-        conn.close()
+        except Exception:
+            pass
+        finally:
+            conn.close()
 
 
 def save_booking(
@@ -445,31 +282,49 @@ def save_booking(
     if service_type == "Moving":
         from_addr = normalized_details.get("from_address")
         to_addr = normalized_details.get("to_address")
-        if not validate_address(from_addr) or not validate_address(to_addr):
+        if from_addr is None or from_addr == "":
+            normalized_details["from_address"] = "Berlin"
+        elif not validate_address(from_addr):
+            return {
+                "status": "error",
+                "message": "Invalid from_address or to_address. Please provide a valid location, city, or street address.",
+            }
+
+        if to_addr is None or to_addr == "":
+            normalized_details["to_address"] = "Berlin"
+        elif not validate_address(to_addr):
             return {
                 "status": "error",
                 "message": "Invalid from_address or to_address. Please provide a valid location, city, or street address.",
             }
 
         floors = normalized_details.get("number_of_floors")
-        if not validate_floors(floors):
+        if floors is None or floors == "":
+            normalized_details["number_of_floors"] = 0
+        elif not validate_floors(floors):
             return {
                 "status": "error",
                 "message": "Invalid number of floors. Must be a positive integer.",
             }
-        normalized_details["number_of_floors"] = int(floors)
+        else:
+            normalized_details["number_of_floors"] = int(floors)
 
         elevator = normalized_details.get("elevator_available")
-        norm_elevator = validate_yes_no(elevator)
-        if norm_elevator is None:
-            return {
-                "status": "error",
-                "message": "Invalid elevator_available value. Must be Yes, No, Y, N or boolean.",
-            }
-        normalized_details["elevator_available"] = norm_elevator
+        if elevator is None or elevator == "":
+            normalized_details["elevator_available"] = "Yes"
+        else:
+            norm_elevator = validate_yes_no(elevator)
+            if norm_elevator is None:
+                return {
+                    "status": "error",
+                    "message": "Invalid elevator_available value. Must be Yes, No, Y, N or boolean.",
+                }
+            normalized_details["elevator_available"] = norm_elevator
 
         qty = normalized_details.get("furniture_quantity")
-        if not validate_furniture_quantity(qty):
+        if qty is None or qty == "":
+            normalized_details["furniture_quantity"] = "Standard moving items"
+        elif not validate_furniture_quantity(qty):
             return {
                 "status": "error",
                 "message": "Invalid furniture quantity. Please provide a meaningful description.",
@@ -477,53 +332,70 @@ def save_booking(
 
     elif service_type == "Cleaning":
         addr = normalized_details.get("property_address")
-        if not validate_address(addr):
+        if addr is None or addr == "":
+            normalized_details["property_address"] = "Berlin"
+        elif not validate_address(addr):
             return {
                 "status": "error",
                 "message": "Invalid property address. Please provide a valid location, city, or street address.",
             }
+        if not normalized_details.get("cleaning_type"):
+            normalized_details["cleaning_type"] = "Standard"
 
     elif service_type == "Kitchen Installation":
         addr = normalized_details.get("installation_address")
-        if not validate_address(addr):
+        if addr is None or addr == "":
+            normalized_details["installation_address"] = "Berlin"
+        elif not validate_address(addr):
             return {
                 "status": "error",
                 "message": "Invalid installation address. Please provide a valid location, city, or street address.",
             }
 
         brand = normalized_details.get("kitchen_brand")
-        if not validate_kitchen_brand(brand):
+        if brand is None or brand == "":
+            normalized_details["kitchen_brand"] = "IKEA"
+        elif not validate_kitchen_brand(brand):
             return {
                 "status": "error",
                 "message": "Invalid kitchen brand. Please provide a valid brand name.",
             }
 
         dim = normalized_details.get("kitchen_dimensions")
-        if not validate_dimensions(dim):
+        if dim is None or dim == "":
+            normalized_details["kitchen_dimensions"] = "3 meters"
+        elif not validate_dimensions(dim):
             return {
                 "status": "error",
                 "message": "Invalid kitchen dimensions. Please provide a meaningful measurement.",
             }
 
         removed = normalized_details.get("old_kitchen_removed")
-        norm_removed = validate_yes_no(removed)
-        if norm_removed is None:
-            return {
-                "status": "error",
-                "message": "Invalid old_kitchen_removed value. Must be Yes, No, Y, N or boolean.",
-            }
-        normalized_details["old_kitchen_removed"] = norm_removed
+        if removed is None or removed == "":
+            normalized_details["old_kitchen_removed"] = "No"
+        else:
+            norm_removed = validate_yes_no(removed)
+            if norm_removed is None:
+                return {
+                    "status": "error",
+                    "message": "Invalid old_kitchen_removed value. Must be Yes, No, Y, N or boolean.",
+                }
+            normalized_details["old_kitchen_removed"] = norm_removed
 
     elif service_type == "Furniture Assembly":
         addr = normalized_details.get("assembly_address")
-        if not validate_address(addr):
+        if addr is None or addr == "":
+            normalized_details["assembly_address"] = "Berlin"
+        elif not validate_address(addr):
             return {
                 "status": "error",
                 "message": "Invalid assembly address. Please provide a valid location, city, or street address.",
             }
 
         qty = normalized_details.get("furniture_quantity")
-        if not validate_furniture_quantity(qty):
+        if qty is None or qty == "":
+            normalized_details["furniture_quantity"] = "Standard furniture items"
+        elif not validate_furniture_quantity(qty):
             return {
                 "status": "error",
                 "message": "Invalid furniture quantity. Please provide a meaningful description.",
@@ -531,7 +403,9 @@ def save_booking(
 
     elif service_type == "Painting":
         addr = normalized_details.get("property_address")
-        if not validate_address(addr):
+        if addr is None or addr == "":
+            normalized_details["property_address"] = "Berlin"
+        elif not validate_address(addr):
             return {
                 "status": "error",
                 "message": "Invalid property address. Please provide a valid location, city, or street address.",
@@ -539,27 +413,34 @@ def save_booking(
 
     elif service_type in ["Plumbing", "Electrical"]:
         addr = normalized_details.get("property_address")
-        if not validate_address(addr):
+        if addr is None or addr == "":
+            normalized_details["property_address"] = "Berlin"
+        elif not validate_address(addr):
             return {
                 "status": "error",
                 "message": "Invalid property address. Please provide a valid location, city, or street address.",
             }
 
         desc = normalized_details.get("problem_description")
-        if not validate_problem_description(desc):
+        if desc is None or desc == "":
+            normalized_details["problem_description"] = "Inspection and repair"
+        elif not validate_problem_description(desc):
             return {
                 "status": "error",
                 "message": "Invalid problem description. Please provide a meaningful description of the issue.",
             }
 
         emergency = normalized_details.get("emergency")
-        norm_emergency = validate_yes_no(emergency)
-        if norm_emergency is None:
-            return {
-                "status": "error",
-                "message": "Invalid emergency value. Must be Yes, No, Y, N or boolean.",
-            }
-        normalized_details["emergency"] = norm_emergency
+        if emergency is None or emergency == "":
+            normalized_details["emergency"] = "No"
+        else:
+            norm_emergency = validate_yes_no(emergency)
+            if norm_emergency is None:
+                return {
+                    "status": "error",
+                    "message": "Invalid emergency value. Must be Yes, No, Y, N or boolean.",
+                }
+            normalized_details["emergency"] = norm_emergency
 
     default_checklist = {
         "workers_assigned": False,
@@ -603,7 +484,7 @@ def save_booking(
 
     # Save details to SQLite
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
             cursor.execute(
@@ -680,21 +561,22 @@ def get_booking(booking_id: int) -> dict:
         A dictionary containing the status of the operation and the retrieved booking details.
     """
     db_path = _get_db_path()
-    if not db_path.exists():
+    if get_database_type() == "sqlite" and not db_path.exists():
         return {
             "status": "error",
             "message": f"Database file not found at {db_path!s}. No bookings exist yet.",
         }
 
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
             cursor.execute(
                 """
                 SELECT id, customer_name, phone_number, email, service_type, preferred_date,
                        photos, additional_notes, service_details, status, assigned_workers,
-                       assigned_vehicle, task_checklist, created_at, payment_status, paid_at
+                       assigned_vehicle, task_checklist, created_at, payment_status, paid_at,
+                       quotation_details, is_archived
                 FROM bookings
                 WHERE id = ?
             """,
@@ -706,6 +588,14 @@ def get_booking(booking_id: int) -> dict:
                     "status": "error",
                     "message": f"Booking with ID {booking_id} not found in database.",
                 }
+
+            raw_q_details = row[16] if len(row) > 16 and row[16] else ""
+            q_details = None
+            if raw_q_details:
+                try:
+                    q_details = json.loads(raw_q_details)
+                except Exception:
+                    q_details = None
 
             booking = {
                 "id": row[0],
@@ -724,6 +614,8 @@ def get_booking(booking_id: int) -> dict:
                 "created_at": row[13],
                 "payment_status": row[14] if len(row) > 14 and row[14] else "Unpaid",
                 "paid_at": row[15] if len(row) > 15 else None,
+                "quotation_details": q_details,
+                "is_archived": bool(row[17]) if len(row) > 17 and row[17] else False,
             }
             return {
                 "status": "success",
@@ -731,11 +623,35 @@ def get_booking(booking_id: int) -> dict:
             }
         finally:
             conn.close()
-    except sqlite3.Error as e:
+    except Exception as e:
         return {
             "status": "error",
             "message": f"Failed to retrieve booking from database: {e!s}",
         }
+
+
+def save_quotation_details(booking_id: int, quotation_data: dict) -> dict:
+    """Saves manually entered quotation pricing for a booking."""
+    db_path = _get_db_path()
+    try:
+        _init_db(db_path)
+    except Exception:
+        pass
+    try:
+        conn = _get_connection(db_path)
+        try:
+            cursor = conn.cursor()
+            q_json = json.dumps(quotation_data)
+            cursor.execute(
+                "UPDATE bookings SET quotation_details = ? WHERE id = ?",
+                (q_json, booking_id),
+            )
+            conn.commit()
+            return {"status": "success", "message": "Quotation details saved."}
+        finally:
+            conn.close()
+    except Exception as e:
+        return {"status": "error", "message": f"Failed to save quotation details: {e!s}"}
 
 
 def get_booking_status(booking_id: int) -> dict:
@@ -757,7 +673,7 @@ def get_booking_status(booking_id: int) -> dict:
         }
 
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
             cursor.execute(
@@ -1093,7 +1009,7 @@ def update_booking(
         db_path = _get_db_path()
         enforce_db_safety(db_path)
         try:
-            conn = sqlite3.connect(db_path)
+            conn = _get_connection(db_path)
             try:
                 cursor = conn.cursor()
                 set_clause = ", ".join([f"{k} = ?" for k in updates.keys()])
@@ -1144,7 +1060,7 @@ def cancel_booking(booking_id: int) -> dict:
         return res
 
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
             cursor.execute(
@@ -1181,14 +1097,15 @@ def get_all_bookings() -> dict:
         }
 
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
             cursor.execute(
                 """
                 SELECT id, customer_name, phone_number, email, service_type, preferred_date,
                        photos, additional_notes, service_details, status, assigned_workers,
-                       assigned_vehicle, task_checklist, created_at, payment_status, paid_at
+                       assigned_vehicle, task_checklist, created_at, payment_status, paid_at,
+                       is_archived
                 FROM bookings
                 ORDER BY id ASC
             """
@@ -1214,6 +1131,7 @@ def get_all_bookings() -> dict:
                         "created_at": row[13],
                         "payment_status": row[14] if len(row) > 14 and row[14] else "Unpaid",
                         "paid_at": row[15] if len(row) > 15 else None,
+                        "is_archived": bool(row[16]) if len(row) > 16 and row[16] else False,
                     }
                 )
             return {
@@ -1227,6 +1145,113 @@ def get_all_bookings() -> dict:
             "status": "error",
             "message": f"Failed to retrieve bookings from database: {e!s}",
         }
+
+
+def archive_booking(booking_id: int) -> dict:
+    """Archives a booking by setting is_archived = 1 without deleting any data."""
+    db_path = _get_db_path()
+    try:
+        _init_db(db_path)
+    except Exception:
+        pass
+    try:
+        conn = _get_connection(db_path)
+        try:
+            cursor = conn.cursor()
+            cursor.execute("UPDATE bookings SET is_archived = 1 WHERE id = ?", (booking_id,))
+            conn.commit()
+            return {"status": "success", "message": f"Booking #{booking_id} archived successfully."}
+        finally:
+            conn.close()
+    except Exception as e:
+        return {"status": "error", "message": f"Failed to archive booking: {e!s}"}
+
+
+def restore_booking(booking_id: int) -> dict:
+    """Restores an archived booking back to active status (is_archived = 0)."""
+    db_path = _get_db_path()
+    try:
+        _init_db(db_path)
+    except Exception:
+        pass
+    try:
+        conn = _get_connection(db_path)
+        try:
+            cursor = conn.cursor()
+            cursor.execute("UPDATE bookings SET is_archived = 0 WHERE id = ?", (booking_id,))
+            conn.commit()
+            return {"status": "success", "message": f"Booking #{booking_id} restored successfully."}
+        finally:
+            conn.close()
+    except Exception as e:
+        return {"status": "error", "message": f"Failed to restore booking: {e!s}"}
+
+
+def delete_booking_permanently(booking_id: int, confirm_text: str) -> dict:
+    """Permanently deletes an archived booking, associated invoices, and generated PDFs.
+    Strictly checks that confirm_text is 'DELETE' and that the booking is currently archived.
+    """
+    if confirm_text != "DELETE":
+        return {
+            "status": "error",
+            "message": "Permanent deletion failed. Confirmation text must be exactly 'DELETE'.",
+        }
+
+    b_res = get_booking(booking_id)
+    if b_res.get("status") != "success":
+        return b_res
+
+    booking = b_res["booking"]
+    if not booking.get("is_archived"):
+        return {
+            "status": "error",
+            "message": "Cannot delete active booking. Only archived bookings may be permanently deleted.",
+        }
+
+    db_path = _get_db_path()
+    try:
+        conn = _get_connection(db_path)
+        try:
+            cursor = conn.cursor()
+
+            # Find associated invoice numbers for PDF cleanup
+            cursor.execute("SELECT invoice_number FROM invoices WHERE booking_id = ?", (booking_id,))
+            inv_rows = cursor.fetchall()
+            inv_numbers = [r[0] for r in inv_rows if r[0]]
+
+            # Delete DB records
+            cursor.execute("DELETE FROM invoices WHERE booking_id = ?", (booking_id,))
+            cursor.execute("DELETE FROM bookings WHERE id = ?", (booking_id,))
+            conn.commit()
+        finally:
+            conn.close()
+
+        # Clean up related generated PDF files
+        pdf_dir = Path("generated_documents")
+        if pdf_dir.exists():
+            # Remove quotation PDF
+            q_pdf = pdf_dir / f"Quotation_B{booking_id}.pdf"
+            if q_pdf.exists():
+                try:
+                    q_pdf.unlink()
+                except Exception:
+                    pass
+
+            # Remove invoice PDFs
+            for inv_num in inv_numbers:
+                inv_pdf = pdf_dir / f"Invoice_{inv_num}.pdf"
+                if inv_pdf.exists():
+                    try:
+                        inv_pdf.unlink()
+                    except Exception:
+                        pass
+
+        return {
+            "status": "success",
+            "message": f"Booking #{booking_id} and all related records deleted permanently.",
+        }
+    except Exception as e:
+        return {"status": "error", "message": f"Failed to permanently delete booking: {e!s}"}
 
 
 def get_bookings_by_status(status: str) -> dict:
@@ -1248,7 +1273,7 @@ def get_bookings_by_status(status: str) -> dict:
         }
 
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
             cursor.execute(
@@ -1387,7 +1412,7 @@ def assign_workers(booking_id: int, workers: str) -> dict:
     db_path = _get_db_path()
     enforce_db_safety(db_path)
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
             cursor.execute(
@@ -1431,7 +1456,7 @@ def assign_vehicle(booking_id: int, vehicle: str) -> dict:
     db_path = _get_db_path()
     enforce_db_safety(db_path)
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
             cursor.execute(
@@ -1479,7 +1504,7 @@ def update_booking_status(booking_id: int, status: str) -> dict:
     db_path = _get_db_path()
     enforce_db_safety(db_path)
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
             if status == "Confirmed":
@@ -1550,7 +1575,7 @@ def update_task(booking_id: int, task_name: str) -> dict:
     db_path = _get_db_path()
     enforce_db_safety(db_path)
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
             if status_to_update:
@@ -1745,7 +1770,7 @@ def generate_invoice(booking_id: int, discount_type: str = "None") -> dict:
 
     # Check if invoice already exists
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
             cursor.execute(
@@ -1758,38 +1783,83 @@ def generate_invoice(booking_id: int, discount_type: str = "None") -> dict:
                 return get_invoice(row[0])
         finally:
             pass
-    except sqlite3.Error:
+    except Exception:
         pass
 
-    # Calculate invoice breakdown
-    calc = calculate_invoice(booking_id, discount_type)
-    if calc["status"] != "success":
-        return calc
+    # Check if saved manual quotation details exist
+    q_details = booking.get("quotation_details") or {}
+    if isinstance(q_details, dict) and any(
+        q_details.get(k) is not None for k in ("base_fee", "labor_cost", "travel_cost", "materials_cost", "subtotal", "total")
+    ):
+        base_fee = float(q_details.get("base_fee") or 0.0)
+        labor_cost = float(q_details.get("labor_cost") or 0.0)
+        travel_cost = float(q_details.get("travel_cost") or 0.0)
+        materials_cost = float(q_details.get("materials_cost") or 0.0)
 
-    # Map raw charges to standard breakdown keys
-    raw_charges = calc.get("charges", {})
-    breakdown = {}
-    key_mapping = {
-        "Base Service": "base_fee",
-        "Distance Charge": "distance_fee",
-        "Workers": "worker_fee",
-        "Floor Charge": "floor_fee",
-        "Elevator Charge": "elevator_fee",
-        "Fragile Item Charge": "fragile_items_fee",
-        "Property Size Fee": "size_fee",
-        "Deep Cleaning Fee": "deep_cleaning_fee",
-        "Custom Kitchen Fee": "custom_kitchen_fee",
-        "Old Kitchen Removal Fee": "old_kitchen_removal_fee",
-        "Per Item Fee": "per_item_fee",
-        "Large Item Fee": "large_item_fee",
-        "Per Room Fee": "per_room_fee",
-        "Emergency Fee": "emergency_fee",
-    }
-    for k, v in raw_charges.items():
-        mapped_key = key_mapping.get(k, k.lower().replace(" ", "_"))
-        breakdown[mapped_key] = v
-    breakdown["discount"] = calc["discount"]
-    breakdown["vat"] = calc["tax"]
+        subtotal = base_fee + labor_cost + travel_cost + materials_cost
+
+        # Calculate discount
+        manual_discount = float(q_details.get("discount") or 0.0)
+        if discount_type == "Student":
+            pct_discount = subtotal * 0.10
+            discount_val = max(manual_discount, pct_discount)
+        elif discount_type == "Family":
+            pct_discount = subtotal * 0.15
+            discount_val = max(manual_discount, pct_discount)
+        else:
+            discount_val = manual_discount
+
+        discounted_subtotal = max(0.0, subtotal - discount_val)
+        vat_pct = float(q_details.get("vat_percentage") or 19.0)
+        tax_val = discounted_subtotal * (vat_pct / 100.0)
+        total_val = discounted_subtotal + tax_val
+
+        breakdown = {
+            "base_fee": base_fee,
+            "labor_cost": labor_cost,
+            "travel_cost": travel_cost,
+            "materials_cost": materials_cost,
+            "subtotal": subtotal,
+            "discount": discount_val,
+            "vat": tax_val,
+            "total": total_val,
+        }
+        calc = {
+            "subtotal": subtotal,
+            "discount": discount_val,
+            "discount_type": discount_type,
+            "tax": tax_val,
+            "vat_percentage": vat_pct,
+            "total": total_val,
+        }
+    else:
+        calc_res = calculate_invoice(booking_id, discount_type)
+        if calc_res.get("status") != "success":
+            return calc_res
+        calc = calc_res
+        raw_charges = calc.get("charges", {})
+        breakdown = {}
+        key_mapping = {
+            "Base Service": "base_fee",
+            "Distance Charge": "distance_fee",
+            "Workers": "worker_fee",
+            "Floor Charge": "floor_fee",
+            "Elevator Charge": "elevator_fee",
+            "Fragile Item Charge": "fragile_items_fee",
+            "Property Size Fee": "size_fee",
+            "Deep Cleaning Fee": "deep_cleaning_fee",
+            "Custom Kitchen Fee": "custom_kitchen_fee",
+            "Old Kitchen Removal Fee": "old_kitchen_removal_fee",
+            "Per Item Fee": "per_item_fee",
+            "Large Item Fee": "large_item_fee",
+            "Per Room Fee": "per_room_fee",
+            "Emergency Fee": "emergency_fee",
+        }
+        for k, v in raw_charges.items():
+            mapped_key = key_mapping.get(k, k.lower().replace(" ", "_"))
+            breakdown[mapped_key] = v
+        breakdown["discount"] = calc["discount"]
+        breakdown["vat"] = calc["tax"]
 
     # Generate sequential invoice number and insert into database
     now = datetime.datetime.utcnow()
@@ -1799,7 +1869,7 @@ def generate_invoice(booking_id: int, discount_type: str = "None") -> dict:
     inv_payment_status = "Unpaid"
 
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
             invoice_num = _generate_next_invoice_number(cursor)
@@ -1835,7 +1905,7 @@ def generate_invoice(booking_id: int, discount_type: str = "None") -> dict:
             conn.commit()
         finally:
             conn.close()
-    except sqlite3.Error as e:
+    except Exception as e:
         return {
             "status": "error",
             "message": f"Failed to store invoice in database: {e!s}",
@@ -1847,7 +1917,7 @@ def generate_invoice(booking_id: int, discount_type: str = "None") -> dict:
         checklist = booking.get("task_checklist", {})
         checklist["invoice_generated"] = True
 
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
             cursor.execute(
@@ -1861,6 +1931,99 @@ def generate_invoice(booking_id: int, discount_type: str = "None") -> dict:
         pass
 
     return get_invoice(invoice_num)
+
+
+def send_quotation(booking_id: int, send_email: bool = False, send_whatsapp: bool = False) -> dict:
+    """Sends quotation via Email and/or WhatsApp, updating status and audit logs."""
+    from app.email_service import send_quotation_email
+    from app.owner_dashboard import OwnerDashboard
+
+    booking_res = get_booking(booking_id)
+    if booking_res["status"] != "success":
+        return booking_res
+    booking = booking_res["booking"]
+
+    dash = OwnerDashboard()
+    pdf_res = dash.generate_quotation_pdf(booking_id)
+    if pdf_res.get("status") != "success":
+        return pdf_res
+    pdf_path = pdf_res["file_path"]
+
+    email_sent = False
+    if send_email:
+        if not booking.get("email"):
+            return {
+                "status": "error",
+                "message": "Customer email address is not provided on this booking.",
+            }
+        email_sent, email_err = send_quotation_email(booking, pdf_path)
+        if not email_sent:
+            return {
+                "status": "error",
+                "message": f"Failed to send quotation email via Resend API: {email_err or 'Unknown error'}",
+            }
+
+    whatsapp_sent = False
+    whatsapp_url = None
+    if send_whatsapp:
+        whatsapp_api_configured = bool(
+            os.getenv("WHATSAPP_API_KEY")
+            or os.getenv("WHATSAPP_API_TOKEN")
+            or os.getenv("TWILIO_ACCOUNT_SID")
+        )
+        if not whatsapp_api_configured:
+            return {
+                "status": "error",
+                "message": "WhatsApp delivery is not configured.",
+            }
+        phone = booking.get("phone_number") or ""
+        clean_phone = re.sub(r"\D", "", phone)
+        customer_name = booking.get("customer_name") or "Customer"
+
+        message = f"""Hello {customer_name},
+
+Thank you for contacting NR Property Services.
+
+Your quotation is ready.
+
+Please find your quotation attached (or available through the provided download).
+
+Please let us know if you would like to proceed.
+
+Kind regards,
+
+NR Property Services"""
+
+        import urllib.parse
+        encoded_msg = urllib.parse.quote(message)
+        whatsapp_url = f"https://wa.me/{clean_phone}?text={encoded_msg}"
+        whatsapp_sent = True
+
+    # Update quotation details status and audit info
+    q_details = booking.get("quotation_details") or {}
+    if not isinstance(q_details, dict):
+        q_details = {}
+
+    sent_at = datetime.datetime.now().strftime("%d %b %Y %H:%M")
+    q_details["status"] = "Quotation Sent"
+    q_details["quotation_sent_at"] = sent_at
+    if send_email and email_sent:
+        q_details["sent_via_email"] = True
+    if send_whatsapp and whatsapp_sent:
+        q_details["sent_via_whatsapp"] = True
+    q_details["sent_by_owner"] = True
+
+    save_quotation_details(booking_id, q_details)
+
+    return {
+        "status": "success",
+        "message": "Quotation sent successfully.",
+        "booking_id": booking_id,
+        "whatsapp_url": whatsapp_url,
+        "sent_via_email": email_sent,
+        "sent_via_whatsapp": whatsapp_sent,
+        "quotation_sent_at": sent_at,
+    }
 
 
 def _format_human_date(date_str: str) -> str:
@@ -1921,7 +2084,7 @@ def get_invoice(invoice_number: str) -> dict:
         }
 
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
             cursor.execute(
@@ -2028,7 +2191,7 @@ def get_invoices() -> dict:
         }
 
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
             cursor.execute(
@@ -2091,7 +2254,7 @@ def get_unpaid_invoices() -> dict:
         }
 
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
             cursor.execute(
@@ -2165,7 +2328,7 @@ def mark_booking_paid(booking_id: int) -> dict:
     paid_at_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
             # Check if an invoice exists for this booking
@@ -2229,7 +2392,7 @@ def mark_invoice_paid(invoice_number: str) -> dict:
     paid_at_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
             cursor.execute(
@@ -2253,6 +2416,16 @@ def mark_invoice_paid(invoice_number: str) -> dict:
     return get_invoice(invoice_number)
 
 
+def _row_val(row: Any, key: str, index: int, default: Any = None) -> Any:
+    """Safely extracts a column value from a row whether it's a dict, DictRow, or tuple."""
+    if isinstance(row, dict):
+        return row.get(key, default)
+    try:
+        return row[index]
+    except (IndexError, TypeError, KeyError):
+        return default
+
+
 def get_business_summary() -> dict:
     """Returns a general high-level summary of the business (bookings, invoices, payments)."""
     db_path = _get_db_path()
@@ -2262,13 +2435,13 @@ def get_business_summary() -> dict:
         return {"status": "error", "message": f"Failed to initialize database: {e!s}"}
 
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
 
             # Booking status counts
             cursor.execute("SELECT status FROM bookings")
-            bookings = [row[0] for row in cursor.fetchall()]
+            bookings = [_row_val(row, "status", 0) for row in cursor.fetchall()]
             total_bookings = len(bookings)
             booking_status_counts = {}
             for status in [
@@ -2290,7 +2463,9 @@ def get_business_summary() -> dict:
             paid_revenue = 0.0
             unpaid_revenue = 0.0
 
-            for total, payment_status in invoices:
+            for row in invoices:
+                total = _row_val(row, "total", 0)
+                payment_status = _row_val(row, "payment_status", 1)
                 val = float(total or 0.0)
                 if payment_status == "Paid":
                     paid_count += 1
@@ -2325,7 +2500,7 @@ def get_revenue_analytics() -> dict:
         return {"status": "error", "message": f"Failed to initialize database: {e!s}"}
 
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
 
@@ -2342,16 +2517,21 @@ def get_revenue_analytics() -> dict:
             current_month = datetime.datetime.now().strftime("%Y-%m")
             revenue_this_month = 0.0
 
-            for service, total, payment_status, created_at in invoices:
+            for row in invoices:
+                service = _row_val(row, "service_type", 0)
+                total = _row_val(row, "total", 1)
+                payment_status = _row_val(row, "payment_status", 2)
+                created_at = _row_val(row, "created_at", 3)
                 val = float(total or 0.0)
                 invoice_totals.append(val)
                 if payment_status == "Paid":
                     total_revenue += val
-                    revenue_by_service[service] = (
-                        revenue_by_service.get(service, 0.0) + val
-                    )
+                    if service:
+                        revenue_by_service[service] = (
+                            revenue_by_service.get(service, 0.0) + val
+                        )
                     # Check if created_at belongs to the current month
-                    if created_at and created_at.startswith(current_month):
+                    if created_at and str(created_at).startswith(current_month):
                         revenue_this_month += val
 
             # Round values
@@ -2383,12 +2563,12 @@ def get_service_analytics() -> dict:
         return {"status": "error", "message": f"Failed to initialize database: {e!s}"}
 
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
 
             cursor.execute("SELECT service_type FROM bookings")
-            bookings = [row[0] for row in cursor.fetchall()]
+            bookings = [_row_val(row, "service_type", 0) for row in cursor.fetchall()]
             total_bookings = len(bookings)
 
             service_counts = {}
@@ -2432,7 +2612,7 @@ def get_operations_analytics() -> dict:
         return {"status": "error", "message": f"Failed to initialize database: {e!s}"}
 
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
 
@@ -2496,7 +2676,7 @@ def get_payment_analytics() -> dict:
         return {"status": "error", "message": f"Failed to initialize database: {e!s}"}
 
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
 
@@ -2509,7 +2689,9 @@ def get_payment_analytics() -> dict:
             paid_amount = 0.0
             pending_amount = 0.0
 
-            for total, payment_status in invoices:
+            for row in invoices:
+                total = _row_val(row, "total", 0)
+                payment_status = _row_val(row, "payment_status", 1)
                 val = float(total or 0.0)
                 if payment_status == "Paid":
                     paid_count += 1
@@ -2548,13 +2730,13 @@ def get_business_kpis() -> dict:
         return {"status": "error", "message": f"Failed to initialize database: {e!s}"}
 
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
 
             # Completion & Cancellation rates
             cursor.execute("SELECT status FROM bookings")
-            statuses = [row[0] for row in cursor.fetchall()]
+            statuses = [_row_val(row, "status", 0) for row in cursor.fetchall()]
             total_bookings = len(statuses)
 
             completed_bookings = statuses.count("Completed")
@@ -2581,7 +2763,9 @@ def get_business_kpis() -> dict:
             paid_amount = 0.0
             total_amount = 0.0
 
-            for total, payment_status in invoices:
+            for row in invoices:
+                total = _row_val(row, "total", 0)
+                payment_status = _row_val(row, "payment_status", 1)
                 val = float(total or 0.0)
                 total_amount += val
                 if payment_status == "Paid":
@@ -2623,7 +2807,7 @@ def get_monthly_trends() -> dict:
         return {"status": "error", "message": f"Failed to initialize database: {e!s}"}
 
     try:
-        conn = sqlite3.connect(db_path)
+        conn = _get_connection(db_path)
         try:
             cursor = conn.cursor()
 
@@ -2632,9 +2816,9 @@ def get_monthly_trends() -> dict:
             bookings = cursor.fetchall()
             monthly_bookings = {}
             for row in bookings:
-                pref_date = row[0]
-                if pref_date and len(pref_date) >= 7:
-                    month = pref_date[:7]  # YYYY-MM
+                pref_date = _row_val(row, "preferred_date", 0)
+                if pref_date and len(str(pref_date)) >= 7:
+                    month = str(pref_date)[:7]  # YYYY-MM
                     monthly_bookings[month] = monthly_bookings.get(month, 0) + 1
 
             # Monthly Revenue & Invoices (based on booking preferred_date, falling back to created_at from invoices)
@@ -2649,12 +2833,16 @@ def get_monthly_trends() -> dict:
             monthly_revenue = {}
             monthly_invoices = {}
 
-            for pref_date, created_at, total, payment_status in invoices:
+            for row in invoices:
+                pref_date = _row_val(row, "preferred_date", 0)
+                created_at = _row_val(row, "created_at", 1)
+                total = _row_val(row, "total", 2)
+                payment_status = _row_val(row, "payment_status", 3)
                 month = None
-                if pref_date and len(pref_date) >= 7:
-                    month = pref_date[:7]  # YYYY-MM
-                elif created_at and len(created_at) >= 7:
-                    month = created_at[:7]  # YYYY-MM
+                if pref_date and len(str(pref_date)) >= 7:
+                    month = str(pref_date)[:7]  # YYYY-MM
+                elif created_at and len(str(created_at)) >= 7:
+                    month = str(created_at)[:7]  # YYYY-MM
 
                 if month:
                     val = float(total or 0.0)

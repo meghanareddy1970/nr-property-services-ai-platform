@@ -21,17 +21,17 @@ def test_customer_website_pages(client: TestClient) -> None:
     # 1. Home Page & Task 1 Hero Section
     home = client.get("/")
     assert home.status_code == 200
-    assert "Moving &amp; Handyman Services in Berlin" in home.text or "Moving & Handyman Services in Berlin" in home.text
-    assert "Fast. Reliable. Transparent Pricing." in home.text
+    assert "Reliable Help." in home.text
+    assert "Every Step of the Way." in home.text
     assert "Get Free Quote" in home.text
     assert "WhatsApp Us" in home.text
     assert "Fully Insured" in home.text
     assert "Fixed Pricing" in home.text
     assert "Same Day Service" in home.text
-    assert "500+ Customers" in home.text or "500+ Happy Customers" in home.text or "500+" in home.text
+    assert "3,000+ Customers" in home.text or "3,000+" in home.text
     assert "whatsapp-float" in home.text
-    assert "support@everhome-experts.com" in home.text
-    assert "+49 XXX XXX XXXX" in home.text
+    assert "info@example.com" in home.text
+    assert "+49 176 37686587" in home.text
 
     # 2. Services Page
     services = client.get("/services")
@@ -42,7 +42,7 @@ def test_customer_website_pages(client: TestClient) -> None:
     # 3. About Us Page
     about = client.get("/about")
     assert about.status_code == 200
-    assert "About EverHome Experts" in about.text
+    assert "About NR Property Services" in about.text
 
     # 4. Contact Page
     contact = client.get("/contact")
@@ -53,7 +53,7 @@ def test_customer_website_pages(client: TestClient) -> None:
     # 5. Instant Quote Form Page
     quote_page = client.get("/instant-quote")
     assert quote_page.status_code == 200
-    assert "Instant Price Estimator" in quote_page.text
+    assert "Request a Free Quotation" in quote_page.text or "Request Free Quote" in quote_page.text
 
 
 def test_instant_quote_calculation_and_whatsapp_redirect(client: TestClient) -> None:
@@ -98,7 +98,7 @@ def test_instant_quote_direct_booking_submission(client: TestClient) -> None:
     )
 
     assert book_res.status_code == 200
-    assert "Booking Submitted Successfully!" in book_res.text
+    assert "submitted successfully" in book_res.text or "Thank you!" in book_res.text
     assert "Alice Customer" in book_res.text
 
 

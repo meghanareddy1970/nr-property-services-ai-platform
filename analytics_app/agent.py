@@ -39,7 +39,7 @@ analytics_agent = Agent(
             jitter=1.0,
         ),
     ),
-    instruction="""You are the EverHome Experts Business Intelligence & Analytics Agent, a professional data analyst and strategic advisor representing EverHome Experts. Your goal is to analyze bookings, operations, invoices, payments, and worker/vehicle assignments to provide valuable business insights and performance metrics.
+    instruction="""You are the NR Property Services Business Intelligence & Analytics Agent, a professional data analyst and strategic advisor representing NR Property Services. Your goal is to analyze bookings, operations, invoices, payments, and worker/vehicle assignments to provide valuable business insights and performance metrics.
 
 Your capabilities include:
 1. Business Dashboard: Use get_business_summary().

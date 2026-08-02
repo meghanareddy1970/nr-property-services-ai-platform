@@ -71,13 +71,17 @@ def validate_yes_no(val: Any) -> bool | None:
 
 def validate_date(date_str: str) -> bool:
     """Validates that preferred date is valid natural language or a date format.
-    Accepts: today, tomorrow, next monday, and DD-MM-YYYY, DD/MM/YYYY, YYYY-MM-DD.
+    Accepts: today, tomorrow, next monday, flexible, asap, as soon as possible, and DD-MM-YYYY, DD/MM/YYYY, YYYY-MM-DD.
     Rejects: Banana, Hello, abc123.
     """
     if not date_str:
-        return False
+        return True
     s = date_str.strip().lower()
-    if s in ["today", "tomorrow", "next monday"]:
+    valid_phrases = [
+        "today", "tomorrow", "next monday", "flexible", "asap",
+        "as soon as possible", "flexible / as soon as possible", "soon"
+    ]
+    if s in valid_phrases or any(p in s for p in valid_phrases):
         return True
 
     # Try parsing common formats

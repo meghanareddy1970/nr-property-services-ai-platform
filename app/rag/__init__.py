@@ -1,1 +1,1 @@
-"""RAG Subsystem package for EverHome Experts AI Platform."""
+"""RAG Subsystem package for NR Property Services AI Platform."""

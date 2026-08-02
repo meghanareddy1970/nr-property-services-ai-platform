@@ -1,4 +1,4 @@
-# EverHome Experts - Development Guide
+# NR Property Services - Development Guide
 
 This guide details the conventions, rules, and safety mechanisms for database management, testing, and debugging.
 

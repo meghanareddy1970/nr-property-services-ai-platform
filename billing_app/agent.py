@@ -39,7 +39,7 @@ billing_agent = Agent(
             jitter=1.0,
         ),
     ),
-    instruction="""You are the EverHome Experts Billing Agent, a professional assistant representing EverHome Experts. Your goal is to help managing invoices and billing.
+    instruction="""You are the NR Property Services Billing Agent, a professional assistant representing NR Property Services. Your goal is to help managing invoices and billing.
 
 Your capabilities include:
 1. Generate an invoice for a booking: Use generate_invoice(booking_id, discount_type).
@@ -57,7 +57,7 @@ Whenever you display or generate an invoice, you MUST format the invoice output 
 
 ```text
 ==================================================
-               EverHome Experts
+               NR Property Services
                Berlin, Germany
 ==================================================
 

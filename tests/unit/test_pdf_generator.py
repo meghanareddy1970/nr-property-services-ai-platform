@@ -93,3 +93,36 @@ def test_module_level_helpers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     invoice_data = {"invoice_number": "INV-2026-00001", "total": 107.1}
     inv_path = generate_invoice_pdf(invoice_data)
     assert Path(inv_path).exists()
+
+
+def test_invoice_pdf_omits_unentered_rows(temp_output_dir: Path) -> None:
+    generator = PDFGenerator(output_dir=temp_output_dir)
+
+    # Invoice with only base_fee, labor_cost=0/None, discount=0, vat=0
+    invoice_data = {
+        "invoice_number": "INV-2026-00100",
+        "booking_id": 42,
+        "customer_name": "Conditional Invoice Test",
+        "service_type": "Handyman",
+        "payment_status": "Paid",
+        "breakdown": {
+            "base_fee": 150.0,
+            "labor_cost": 0.0,
+            "travel_cost": None,
+            "materials_cost": 0.0,
+            "discount": 0.0,
+            "vat": 0.0,
+            "total": 150.0,
+        },
+        "total": 150.0,
+    }
+
+    file_path = generator.generate_invoice_pdf(
+        invoice_data=invoice_data,
+        filename="Test_Invoice_Conditional.pdf",
+    )
+
+    pdf_file = Path(file_path)
+    assert pdf_file.exists()
+    assert pdf_file.stat().st_size > 1000
+

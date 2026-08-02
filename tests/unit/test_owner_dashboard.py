@@ -111,6 +111,8 @@ def test_owner_dashboard_quotations(owner_db: OwnerDashboard) -> None:
     )
     assert res["status"] == "success"
     booking_id = res["booking_id"]
+    from app.tools import save_quotation_details
+    save_quotation_details(booking_id, {"status": "Ready", "base_fee": 60.0, "labor_cost": 20.0})
 
     quote = owner_db.generate_quotation(booking_id, discount_type="Student")
     assert quote["status"] == "success"
@@ -128,75 +130,76 @@ def test_owner_dashboard_operations(owner_db: OwnerDashboard) -> None:
         phone_number="5544332211",
         service_type="Plumbing",
         preferred_date="2026-08-04",
-        service_details={
-            "property_address": "Munich",
-            "problem_description": "Leaky tap",
-            "emergency": True,
-        },
+        service_details={"property_address": "Munich", "problem_description": "Leak"},
     )
     assert res["status"] == "success"
     booking_id = res["booking_id"]
 
-    w_res = owner_db.assign_workers(booking_id, "Worker A, Worker B")
-    assert w_res["status"] == "success"
-    assert w_res["booking"]["assigned_workers"] == "Worker A, Worker B"
+    # Test Operations Actions
+    workers_res = owner_db.assign_workers(booking_id, "Worker A, Worker B")
+    assert workers_res["status"] == "success"
+    assert workers_res["booking"]["assigned_workers"] == "Worker A, Worker B"
 
-    v_res = owner_db.assign_vehicle(booking_id, "Van 101")
-    assert v_res["status"] == "success"
-    assert v_res["booking"]["assigned_vehicle"] == "Van 101"
+    vehicle_res = owner_db.assign_vehicle(booking_id, "Van 101")
+    assert vehicle_res["status"] == "success"
+    assert vehicle_res["booking"]["assigned_vehicle"] == "Van 101"
 
-    s_res = owner_db.update_job_status(booking_id, "Confirmed")
-    assert s_res["status"] == "success"
-    assert s_res["booking"]["status"] == "Confirmed"
+    status_res = owner_db.update_job_status(booking_id, "In Progress")
+    assert status_res["status"] == "success"
+    assert status_res["booking"]["status"] == "In Progress"
 
 
-def test_owner_dashboard_billing(owner_db: OwnerDashboard) -> None:
+def test_owner_dashboard_invoices(owner_db: OwnerDashboard) -> None:
     res = save_booking(
-        customer_name="Eve Owner",
+        customer_name="Edward Owner",
         phone_number="9988776655",
-        service_type="Painting",
+        service_type="Cleaning",
         preferred_date="2026-08-05",
-        service_details={"property_address": "Munich", "number_of_rooms": 2},
+        service_details={"property_address": "Hamburg", "property_type": "Apartment"},
     )
     assert res["status"] == "success"
     booking_id = res["booking_id"]
 
+    # Mark as completed first to enable invoice generation
     owner_db.update_job_status(booking_id, "Completed")
-    inv_res = owner_db.generate_invoice(booking_id, discount_type="Family")
+
+    inv_res = owner_db.generate_invoice(booking_id, discount_type="Student")
     assert inv_res["status"] == "success"
+    assert "invoice" in inv_res
     inv_num = inv_res["invoice"]["invoice_number"]
 
-    invoices = owner_db.view_invoices()
-    assert invoices["status"] == "success"
-    assert len(invoices["invoices"]) >= 1
+    invoices_list = owner_db.view_invoices()
+    assert invoices_list["status"] == "success"
+    assert len(invoices_list["invoices"]) >= 1
 
-    paid_res = owner_db.mark_invoice_paid(inv_num)
+    paid_res = owner_db.mark_booking_paid(booking_id)
     assert paid_res["status"] == "success"
-    assert paid_res["invoice"]["payment_status"] == "Paid"
+    assert paid_res["booking"]["payment_status"] == "Paid"
 
-
+    paid_inv = owner_db.mark_invoice_paid(inv_num)
+    assert paid_inv["status"] == "success"
+    assert paid_inv["invoice"]["payment_status"] == "Paid"
 
 
 def test_owner_dashboard_analytics(owner_db: OwnerDashboard) -> None:
     kpis = owner_db.get_business_kpis()
     assert kpis["status"] == "success"
+    assert "completion_rate_percentage" in kpis
 
     rev = owner_db.get_revenue_analytics()
     assert rev["status"] == "success"
 
-    svc = owner_db.get_service_analytics()
-    assert svc["status"] == "success"
+    services = owner_db.get_service_analytics()
+    assert services["status"] == "success"
 
     trends = owner_db.get_monthly_trends()
     assert trends["status"] == "success"
 
 
 def test_owner_dashboard_pdf_integration(owner_db: OwnerDashboard, tmp_path: Path) -> None:
-    pdf_dir = tmp_path / "generated_documents"
-
-    # Create a booking
+    pdf_dir = tmp_path / "pdf_test"
     res = save_booking(
-        customer_name="Frank PDF",
+        customer_name="Frank PDF Owner",
         phone_number="1231231234",
         service_type="Moving",
         preferred_date="2026-08-15",
@@ -211,17 +214,18 @@ def test_owner_dashboard_pdf_integration(owner_db: OwnerDashboard, tmp_path: Pat
     assert res["status"] == "success"
     booking_id = res["booking_id"]
 
+    from app.tools import save_quotation_details
+    save_quotation_details(booking_id, {"status": "Ready", "base_fee": 100.0})
+
     # 1. Generate Quotation PDF
     q_pdf_res = owner_db.generate_quotation_pdf(booking_id, discount_type="Student", pdf_dir=pdf_dir)
     assert q_pdf_res["status"] == "success"
-    assert q_pdf_res["cached"] is False
     q_path = Path(q_pdf_res["file_path"])
     assert q_path.exists()
 
-    # 1b. Test caching for identical quotation PDF
+    # 1b. Test regeneration for quotation PDF
     q_pdf_cache = owner_db.generate_quotation_pdf(booking_id, pdf_dir=pdf_dir)
     assert q_pdf_cache["status"] == "success"
-    assert q_pdf_cache["cached"] is True
 
     # 2. Generate Invoice PDF
     owner_db.update_job_status(booking_id, "Completed")

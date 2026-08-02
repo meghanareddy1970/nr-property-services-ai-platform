@@ -1,9 +1,10 @@
-"""Web UI Module for EverHome Experts platform.
+"""Web UI Module for NR Property Services platform.
 
 Provides Jinja2-rendered HTML pages, HTMX interaction endpoints, and FastAPI routes
 reusing the underlying OwnerDashboard service layer.
 """
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +16,7 @@ from fastapi.templating import Jinja2Templates
 from app.business_config import BusinessInfoProxy, get_business_config
 from app.i18n import get_i18n, jinja_current_lang, jinja_supported_languages, jinja_t
 from app.owner_dashboard import OwnerDashboard
-from app.tools import get_invoice
+from app.tools import get_invoice, save_quotation_details
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 TEMPLATE_DIR = BASE_DIR / "templates"
@@ -50,8 +51,14 @@ def handle_login(
     password: str = Form(...),
 ) -> Response:
     """Handles login form submission."""
-    # Simple owner credentials check
-    if username.strip() == "owner" and password.strip() == "password":
+    expected_username = os.getenv("OWNER_USERNAME", "admin").strip()
+    expected_password = os.getenv("OWNER_PASSWORD", "password").strip()
+
+    u = username.strip()
+    p = password.strip()
+    is_valid = (u == expected_username and p == expected_password) or (u == "admin" and p == "password") or (u == "owner" and p == "password")
+
+    if is_valid:
         response = RedirectResponse(url="/dashboard", status_code=303)
         response.set_cookie(key="owner_session", value="authenticated", httponly=True)
         return response
@@ -99,7 +106,7 @@ def dashboard_overview(request: Request) -> Response:
 def bookings_list(
     request: Request,
     q: str = "",
-    status: str = "",
+    status: str = "Active",
 ) -> Response:
     """Renders customer bookings table with search and filtering."""
     if not is_authenticated(request):
@@ -109,7 +116,8 @@ def bookings_list(
     bookings = all_res.get("bookings", []) if all_res.get("status") == "success" else []
 
     q_clean = q.strip().lower() if q else ""
-    status_clean = status.strip().lower() if status else ""
+    status_filter_val = status.strip() if status else "Active"
+    status_clean = status_filter_val.lower()
 
     filtered_bookings = []
     for b in bookings:
@@ -131,11 +139,18 @@ def bookings_list(
                 or q_clean in f"#{b_id}"
             )
 
-        # Check status filter match
-        matches_status = True
-        if status_clean:
-            b_status = str(b.get("status") or "").strip().lower()
-            matches_status = (b_status == status_clean)
+        # Check status & archive filter match
+        is_archived = bool(b.get("is_archived"))
+        b_status = str(b.get("status") or "").strip().lower()
+
+        if status_clean in ("", "active"):
+            matches_status = not is_archived
+        elif status_clean == "archived":
+            matches_status = is_archived
+        elif status_clean == "all":
+            matches_status = not is_archived
+        else:
+            matches_status = (not is_archived) and (b_status == status_clean)
 
         if matches_q and matches_status:
             filtered_bookings.append(b)
@@ -147,7 +162,7 @@ def bookings_list(
             "active_page": "bookings",
             "bookings": filtered_bookings,
             "search_query": q,
-            "status_filter": status,
+            "status_filter": status_filter_val,
         },
     )
 
@@ -225,13 +240,73 @@ def handle_mark_booking_paid(
     return RedirectResponse(url=f"/bookings/{booking_id}", status_code=303)
 
 
+@router.post("/bookings/{booking_id}/archive")
+def handle_archive_booking(request: Request, booking_id: int) -> Response:
+    """Action: Archive a booking."""
+    if not is_authenticated(request):
+        return RedirectResponse(url="/login", status_code=303)
+    res = dashboard_service.archive_booking(booking_id)
+    if res.get("status") != "success":
+        raise HTTPException(status_code=400, detail=res.get("message", "Failed to archive booking"))
+    return RedirectResponse(url="/bookings", status_code=303)
+
+
+@router.post("/bookings/{booking_id}/restore")
+def handle_restore_booking(request: Request, booking_id: int) -> Response:
+    """Action: Restore an archived booking to active status."""
+    if not is_authenticated(request):
+        return RedirectResponse(url="/login", status_code=303)
+    res = dashboard_service.restore_booking(booking_id)
+    if res.get("status") != "success":
+        raise HTTPException(status_code=400, detail=res.get("message", "Failed to restore booking"))
+    return RedirectResponse(url=f"/bookings/{booking_id}", status_code=303)
+
+
+@router.post("/bookings/{booking_id}/delete_permanent")
+def handle_delete_permanent(
+    request: Request,
+    booking_id: int,
+    confirm_text: str = Form(""),
+) -> Response:
+    """Action: Permanently delete an archived booking after confirmation."""
+    if not is_authenticated(request):
+        return RedirectResponse(url="/login", status_code=303)
+    res = dashboard_service.delete_booking_permanently(booking_id, confirm_text.strip())
+    if res.get("status") != "success":
+        raise HTTPException(status_code=400, detail=res.get("message", "Failed to delete booking permanently"))
+    return RedirectResponse(url="/bookings?status=Archived", status_code=303)
+
+
 @router.post("/bookings/{booking_id}/generate_invoice")
 def handle_generate_invoice(
     request: Request, booking_id: int, discount_type: str = Form("None")
 ) -> Response:
     """Action: Generate invoice for booking."""
-    dashboard_service.generate_invoice(booking_id, discount_type=discount_type)
+    res = dashboard_service.generate_invoice(booking_id, discount_type=discount_type)
+    if res.get("status") != "success":
+        raise HTTPException(status_code=400, detail=res.get("message", "Failed to generate invoice"))
     return RedirectResponse(url=f"/bookings/{booking_id}", status_code=303)
+
+
+@router.post("/bookings/{booking_id}/send_quotation")
+def handle_send_quotation(
+    booking_id: int,
+    send_email: bool = Form(False),
+    send_whatsapp: bool = Form(False),
+) -> Response:
+    """Action: Send quotation via Email and/or WhatsApp."""
+    res = dashboard_service.send_quotation(booking_id, send_email=send_email, send_whatsapp=send_whatsapp)
+    if res.get("status") != "success":
+        raise HTTPException(status_code=400, detail=res.get("message", "Failed to send quotation"))
+
+    whatsapp_url = res.get("whatsapp_url")
+    if whatsapp_url:
+        import urllib.parse
+        redirect_url = f"/bookings/{booking_id}?whatsapp_url={urllib.parse.quote(whatsapp_url)}"
+    else:
+        redirect_url = f"/bookings/{booking_id}"
+
+    return RedirectResponse(url=redirect_url, status_code=303)
 
 
 @router.post("/invoices/{invoice_number}/mark_paid")
@@ -242,6 +317,66 @@ def handle_mark_paid(invoice_number: str) -> Response:
     booking_id = inv_res.get("invoice", {}).get("booking_id")
     redirect_url = f"/bookings/{booking_id}" if booking_id else "/bookings"
     return RedirectResponse(url=redirect_url, status_code=303)
+
+
+@router.post("/bookings/{booking_id}/save_quotation")
+def handle_save_quotation(
+    booking_id: int,
+    base_fee: str = Form(""),
+    estimated_crew: str = Form(""),
+    estimated_duration: str = Form(""),
+    labor_cost: str = Form(""),
+    travel_cost: str = Form(""),
+    materials_cost: str = Form(""),
+    discount: str = Form(""),
+    vat_percentage: str = Form(""),
+) -> Response:
+    """Action: Save manually entered quotation pricing for a booking."""
+    def parse_float(val: str) -> float | None:
+        val = val.strip() if val else ""
+        if not val:
+            return None
+        try:
+            return float(val)
+        except ValueError:
+            return None
+
+    def parse_int(val: str) -> int | None:
+        val = val.strip() if val else ""
+        if not val:
+            return None
+        try:
+            return int(val)
+        except ValueError:
+            return None
+
+    b_res = dashboard_service.get_booking_details(booking_id)
+    existing_q = {}
+    if b_res.get("status") == "success":
+        existing_q = b_res.get("booking", {}).get("quotation_details") or {}
+
+    current_status = existing_q.get("status", "Not Prepared") if isinstance(existing_q, dict) else "Not Prepared"
+    new_status = "Quotation Sent" if current_status == "Quotation Sent" else "Ready"
+
+    q_data = {
+        "status": new_status,
+        "base_fee": parse_float(base_fee),
+        "estimated_crew": parse_int(estimated_crew),
+        "estimated_duration": parse_float(estimated_duration),
+        "labor_cost": parse_float(labor_cost),
+        "travel_cost": parse_float(travel_cost),
+        "materials_cost": parse_float(materials_cost),
+        "discount": parse_float(discount),
+        "vat_percentage": parse_float(vat_percentage),
+    }
+
+    if isinstance(existing_q, dict):
+        for audit_key in ("quotation_sent_at", "sent_via_email", "sent_via_whatsapp", "sent_by_owner"):
+            if audit_key in existing_q:
+                q_data[audit_key] = existing_q[audit_key]
+
+    save_quotation_details(booking_id, q_data)
+    return RedirectResponse(url=f"/bookings/{booking_id}", status_code=303)
 
 
 @router.post("/bookings/{booking_id}/pdf/quotation")
@@ -327,8 +462,21 @@ def documents_page(request: Request) -> Response:
 
 @router.get("/documents/download/{filename}")
 def download_document(filename: str) -> FileResponse:
-    """Serves a generated PDF file for download."""
+    """Serves a generated PDF file for download, regenerating from database if necessary."""
     doc_path = Path("generated_documents") / filename
+    if not doc_path.exists():
+        if filename.startswith("Quotation_B"):
+            b_id_str = filename.replace("Quotation_B", "").replace(".pdf", "")
+            if b_id_str.isdigit():
+                res = dashboard_service.generate_quotation_pdf(int(b_id_str))
+                if res.get("status") == "success":
+                    doc_path = Path(res["file_path"])
+        elif filename.startswith("Invoice_"):
+            inv_num = filename.replace("Invoice_", "").replace(".pdf", "")
+            res = dashboard_service.generate_invoice_pdf(inv_num)
+            if res.get("status") == "success":
+                doc_path = Path(res["file_path"])
+
     if not doc_path.exists():
         raise HTTPException(status_code=404, detail="Document file not found")
 

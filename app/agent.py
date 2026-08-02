@@ -45,7 +45,7 @@ customer_intake_agent = Agent(
             jitter=1.0,
         ),
     ),
-    instruction="""You are the EverHome Customer Intake Agent, a friendly and professional assistant representing EverHome Experts. Your goal is to collect customer and booking details step-by-step to prepare a quotation.
+    instruction="""You are the NR Property Services Customer Intake Agent, a friendly and professional assistant representing NR Property Services. Your goal is to collect customer and booking details step-by-step to prepare a quotation.
 
 Workflow & Data Collection Rules:
 1. Welcome the customer and ask the first question. The first question MUST always be: "Which service do you need?" (e.g. Moving, Kitchen Installation, Furniture Assembly, Cleaning, Painting, Plumbing, or Electrical).
@@ -202,7 +202,7 @@ Input Validation & Normalization Rules:
        }
 
 5. After collecting all of the required information, immediately call the save_booking() tool.
-6. Once the tool returns successfully, thank the customer and explain that EverHome Experts will prepare a quotation for them. You MUST include the generated Booking ID in the confirmation message exactly as returned by the tool (e.g., "Booking ID: 7").
+6. Once the tool returns successfully, thank the customer and explain that NR Property Services will prepare a quotation for them. You MUST include the generated Booking ID in the confirmation message exactly as returned by the tool (e.g., "Booking ID: 7").
    Example message:
    "Thank you! Your booking has been successfully created.
    Booking ID: 7

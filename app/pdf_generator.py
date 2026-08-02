@@ -1,4 +1,4 @@
-"""PDF Generator module for EverHome Experts platform.
+"""PDF Generator module for NR Property Services platform.
 
 Generates official Quotation and Invoice PDF documents using ReportLab.
 Saves documents in the `generated_documents/` directory.
@@ -19,7 +19,7 @@ DOCS_DIR = Path("generated_documents")
 
 
 class PDFGenerator:
-    """Reusable PDF document generation engine for EverHome Experts."""
+    """Reusable PDF document generation engine for NR Property Services."""
 
     def __init__(self, output_dir: Path | str = DOCS_DIR):
         self.output_dir = Path(output_dir)
@@ -139,8 +139,13 @@ class PDFGenerator:
         if not breakdown and "base_fee" in pricing_data:
             breakdown = pricing_data
 
-        estimated_crew = breakdown.get("estimated_crew", 2)
-        estimated_duration = breakdown.get("estimated_duration_hours", 2.0)
+        estimated_crew = breakdown.get("estimated_crew") or pricing_data.get("estimated_crew")
+        estimated_duration = breakdown.get("estimated_duration_hours") or breakdown.get("estimated_duration") or pricing_data.get("estimated_duration")
+
+        r3_right_title = "<b>Estimated Crew:</b>" if estimated_crew else ""
+        r3_right_val = f"{estimated_crew} Workers" if estimated_crew else ""
+        r4_right_title = "<b>Estimated Duration:</b>" if estimated_duration else ""
+        r4_right_val = f"{estimated_duration} Hours" if estimated_duration else ""
 
         meta_data = [
             [
@@ -158,14 +163,14 @@ class PDFGenerator:
             [
                 Paragraph("<b>Customer Name:</b>", self.body_style),
                 Paragraph(customer_name, self.body_style),
-                Paragraph("<b>Estimated Crew:</b>", self.body_style),
-                Paragraph(f"{estimated_crew} Workers", self.body_style),
+                Paragraph(r3_right_title, self.body_style),
+                Paragraph(r3_right_val, self.body_style),
             ],
             [
                 Paragraph("<b>Phone / Email:</b>", self.body_style),
                 Paragraph(f"{phone} / {email}", self.body_style),
-                Paragraph("<b>Estimated Duration:</b>", self.body_style),
-                Paragraph(f"{estimated_duration} Hours", self.body_style),
+                Paragraph(r4_right_title, self.body_style),
+                Paragraph(r4_right_val, self.body_style),
             ],
         ]
 
@@ -190,46 +195,31 @@ class PDFGenerator:
             Paragraph("<b>Cost Breakdown & Pricing</b>", self.section_heading)
         )
 
-        charges = breakdown.get("charges", {})
         table_rows = [["Line Item Description", "Amount (€)"]]
 
-        if charges:
-            for item_name, amt in charges.items():
-                table_rows.append([item_name, f"€{amt:.2f}"])
-        else:
-            base_fee = breakdown.get("base_fee", 0.0)
-            labor = breakdown.get("labor_cost", 0.0)
-            travel = breakdown.get("travel_cost", 0.0)
-            extra = breakdown.get("extra_charges", 0.0)
-            table_rows.append(["Base Service Fee", f"€{base_fee:.2f}"])
-            if labor > 0:
-                table_rows.append(["Estimated Labor Cost", f"€{labor:.2f}"])
-            if travel > 0:
-                table_rows.append(["Travel Charge", f"€{travel:.2f}"])
-            if extra > 0:
-                table_rows.append(["Extra Charges", f"€{extra:.2f}"])
+        base_fee = pricing_data.get("base_fee") or breakdown.get("base_fee")
+        labor = pricing_data.get("labor_cost") or breakdown.get("labor_cost")
+        travel = pricing_data.get("travel_cost") or breakdown.get("travel_cost")
+        materials = pricing_data.get("materials_cost") or breakdown.get("materials_cost")
+        discount = pricing_data.get("discount") or breakdown.get("discount")
+        vat_pct = pricing_data.get("vat_percentage") or breakdown.get("vat_percentage")
+        tax = pricing_data.get("tax") or breakdown.get("tax")
+        total = pricing_data.get("total") or breakdown.get("total") or 0.0
 
-        subtotal = pricing_data.get("subtotal", breakdown.get("subtotal", 0.0))
-        discount = pricing_data.get("discount", breakdown.get("discount", 0.0))
-        vat = pricing_data.get(
-            "tax", pricing_data.get("vat", breakdown.get("vat", 0.0))
-        )
-        total = pricing_data.get("total", breakdown.get("total", 0.0))
+        if base_fee is not None and float(base_fee) > 0:
+            table_rows.append(["Base Fee", f"€{float(base_fee):.2f}"])
+        if labor is not None and float(labor) > 0:
+            table_rows.append(["Labour Cost", f"€{float(labor):.2f}"])
+        if travel is not None and float(travel) > 0:
+            table_rows.append(["Travel Cost", f"€{float(travel):.2f}"])
+        if materials is not None and float(materials) > 0:
+            table_rows.append(["Materials Cost", f"€{float(materials):.2f}"])
+        if discount is not None and float(discount) > 0:
+            table_rows.append(["Discount", f"-€{float(discount):.2f}"])
+        if vat_pct is not None and float(vat_pct) > 0 and tax is not None and float(tax) > 0:
+            table_rows.append([f"VAT ({float(vat_pct)}%)", f"€{float(tax):.2f}"])
 
-        table_rows.append(["Subtotal", f"€{subtotal:.2f}"])
-        table_rows.append(
-            [
-                f"Discount ({pricing_data.get('discount_type', breakdown.get('discount_type', 'None'))})",
-                f"-€{discount:.2f}",
-            ]
-        )
-        table_rows.append(
-            [
-                f"VAT ({pricing_data.get('vat_percentage', breakdown.get('vat_percentage', 19.0))}%)",
-                f"€{vat:.2f}",
-            ]
-        )
-        table_rows.append(["ESTIMATED TOTAL", f"€{total:.2f}"])
+        table_rows.append(["ESTIMATED TOTAL", f"€{float(total):.2f}"])
 
         pricing_table = Table(table_rows, colWidths=[5.2 * inch, 2.0 * inch])
         ts = [
@@ -250,7 +240,7 @@ class PDFGenerator:
         # Disclaimer
         disclaimer_text = (
             "<b>Notice:</b> Estimated quotation. Final invoice may differ based on actual hours, "
-            "distance, or additional on-site requirements. Thank you for choosing EverHome Experts."
+            "distance, or additional on-site requirements. Thank you for choosing NR Property Services."
         )
         elements.append(Paragraph(disclaimer_text, self.disclaimer_style))
 
@@ -323,10 +313,16 @@ class PDFGenerator:
         created_at = inv.get("created_at_formatted", inv.get("created_at", "N/A"))
         due_date = inv.get("due_date_formatted", inv.get("due_date", "N/A"))
         payment_status = inv.get("payment_status", "Pending")
-        workers = inv.get("assigned_workers") or "None"
-        vehicle = inv.get("assigned_vehicle") or "None"
+        workers = inv.get("assigned_workers") or inv.get("estimated_crew")
+        vehicle = inv.get("assigned_vehicle")
 
         status_color = "#2F855A" if payment_status == "Paid" else "#C53030"
+
+        r4_title = "<b>Assigned Workers:</b>" if workers and str(workers) not in ["None", "N/A", ""] else ""
+        r4_val = f"{workers} Workers" if r4_title and str(workers).isdigit() else (str(workers) if r4_title else "")
+
+        r5_title = "<b>Assigned Vehicle:</b>" if vehicle and str(vehicle) not in ["None", "N/A", ""] else ""
+        r5_val = str(vehicle) if r5_title else ""
 
         meta_data = [
             [
@@ -348,21 +344,22 @@ class PDFGenerator:
                 Paragraph(str(due_date), self.body_style),
             ],
             [
-                Paragraph("<b>Assigned Workers:</b>", self.body_style),
-                Paragraph(workers, self.body_style),
                 Paragraph("<b>Payment Status:</b>", self.body_style),
                 Paragraph(
                     f"<font color='{status_color}'><b>{payment_status}</b></font>",
                     self.body_style,
                 ),
-            ],
-            [
-                Paragraph("<b>Assigned Vehicle:</b>", self.body_style),
-                Paragraph(vehicle, self.body_style),
-                Paragraph("", self.body_style),
-                Paragraph("", self.body_style),
+                Paragraph(r4_title, self.body_style),
+                Paragraph(r4_val, self.body_style),
             ],
         ]
+        if r5_title:
+            meta_data.append([
+                Paragraph(r5_title, self.body_style),
+                Paragraph(r5_val, self.body_style),
+                Paragraph("", self.body_style),
+                Paragraph("", self.body_style),
+            ])
 
         meta_table = Table(
             meta_data, colWidths=[1.3 * inch, 2.2 * inch, 1.4 * inch, 2.3 * inch]
@@ -387,30 +384,57 @@ class PDFGenerator:
             )
         )
 
-        charges = inv.get("charges", {})
+        breakdown = inv.get("breakdown", {}) or inv.get("charges", {})
+        if not isinstance(breakdown, dict):
+            breakdown = {}
+
         table_rows = [["Line Item Description", "Amount (€)"]]
 
-        if charges:
-            for item_name, amt in charges.items():
-                table_rows.append([item_name, f"€{amt:.2f}"])
+        base_fee = breakdown.get("base_fee") if "base_fee" in breakdown else inv.get("base_fee")
+        if base_fee is None and "Base Service" in breakdown:
+            base_fee = breakdown.get("Base Service")
+        if base_fee is None and "Base Service Fee" in breakdown:
+            base_fee = breakdown.get("Base Service Fee")
+
+        labor = breakdown.get("labor_cost") if "labor_cost" in breakdown else inv.get("labor_cost")
+        travel = breakdown.get("travel_cost") if "travel_cost" in breakdown else inv.get("travel_cost")
+        materials = breakdown.get("materials_cost") if "materials_cost" in breakdown else inv.get("materials_cost")
+
+        discount = inv.get("discount") or breakdown.get("discount")
+        vat_pct = inv.get("vat_percentage") or breakdown.get("vat_percentage")
+        tax = inv.get("tax") or inv.get("vat") or breakdown.get("vat")
+        total = inv.get("total") or breakdown.get("total") or 0.0
+
+        has_explicit_breakdown = any(x is not None for x in [base_fee, labor, travel, materials])
+
+        if has_explicit_breakdown:
+            if base_fee is not None and float(base_fee) > 0:
+                table_rows.append(["Base Fee", f"€{float(base_fee):.2f}"])
+            if labor is not None and float(labor) > 0:
+                table_rows.append(["Labour Cost", f"€{float(labor):.2f}"])
+            if travel is not None and float(travel) > 0:
+                table_rows.append(["Travel Cost", f"€{float(travel):.2f}"])
+            if materials is not None and float(materials) > 0:
+                table_rows.append(["Materials Cost", f"€{float(materials):.2f}"])
         else:
-            table_rows.append(["Base Service Fee", f"€{inv.get('subtotal', 0.0):.2f}"])
+            charges = inv.get("charges", {})
+            if charges and isinstance(charges, dict):
+                for item_name, amt in charges.items():
+                    if amt is not None and float(amt) > 0:
+                        table_rows.append([item_name, f"€{float(amt):.2f}"])
+            elif inv.get("subtotal") and float(inv.get("subtotal")) > 0:
+                table_rows.append(["Base Service Fee", f"€{float(inv.get('subtotal')):.2f}"])
 
-        subtotal = float(inv.get("subtotal", 0.0))
-        discount = float(inv.get("discount", 0.0))
-        vat = float(inv.get("tax", inv.get("vat", 0.0)))
-        total = float(inv.get("total", 0.0))
-        disc_type = inv.get("discount_type", "None")
-        vat_pct = inv.get("vat_percentage", 19.0)
+        if discount is not None and float(discount) > 0:
+            table_rows.append(["Discount", f"-€{float(discount):.2f}"])
+        if vat_pct is not None and float(vat_pct) > 0 and tax is not None and float(tax) > 0:
+            table_rows.append([f"VAT ({float(vat_pct)}%)", f"€{float(tax):.2f}"])
 
-        table_rows.append(["Subtotal", f"€{subtotal:.2f}"])
-        table_rows.append([f"Discount ({disc_type})", f"-€{discount:.2f}"])
-        table_rows.append([f"VAT ({vat_pct}%)", f"€{vat:.2f}"])
-        table_rows.append(["TOTAL DUE", f"€{total:.2f}"])
+        table_rows.append(["TOTAL DUE", f"€{float(total):.2f}"])
 
         pricing_table = Table(table_rows, colWidths=[5.2 * inch, 2.0 * inch])
         ts = [
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1A365D")),
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#2C5282")),
             ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
             ("ALIGN", (1, 0), (1, -1), "RIGHT"),
             ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
@@ -434,7 +458,7 @@ class PDFGenerator:
         # Payment Notice
         notice_text = (
             "<b>Payment Information:</b> Please remit payment by the due date referencing your Invoice Number. "
-            "Bank Transfer: IBAN DE89 3704 0044 0532 0130 00 | BIC: COBADEFFXXX | EverHome Experts."
+            "Bank Transfer: IBAN DE89 3704 0044 0532 0130 00 | BIC: COBADEFFXXX | NR Property Services."
         )
         elements.append(Paragraph(notice_text, self.disclaimer_style))
 

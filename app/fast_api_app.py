@@ -51,6 +51,7 @@ app.description = "API for interacting with the Agent mm-onecore-ai-platform"
 
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 
 from app.web_ui import router as web_router
 from app.customer_ui import router as customer_router
@@ -102,6 +103,25 @@ async def trace_i18n_requests(request, call_next):
         pass
 
     return response
+
+
+@app.get("/robots.txt", include_in_schema=False)
+def robots():
+    return FileResponse(static_dir / "robots.txt", media_type="text/plain")
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+def sitemap():
+    return FileResponse(static_dir / "sitemap.xml", media_type="application/xml")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return FileResponse(static_dir / "favicon.ico")
+
+@app.get("/google06a2ef07ff4d4c98.html", include_in_schema=False)
+def google_verification():
+    return FileResponse(static_dir / "google06a2ef07ff4d4c98.html", media_type="text/html")
 
 app.include_router(web_router)
 app.include_router(customer_router)

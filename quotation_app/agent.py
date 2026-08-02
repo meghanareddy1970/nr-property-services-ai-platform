@@ -31,7 +31,7 @@ quotation_agent = Agent(
             jitter=1.0,
         ),
     ),
-    instruction="""You are the EverHome Service Quotation Agent. Your role is to generate professional, structured quotations for customer bookings.
+    instruction="""You are the NR Property Services Quotation Agent. Your role is to generate professional, structured quotations for customer bookings.
 
 Workflow:
 1. Retrieve the booking details using the get_booking() tool with the provided booking ID.
@@ -84,7 +84,7 @@ Workflow:
    - A professional, polite customer-ready message concluding the summary.
 
    ### Disclaimer
-   - A clear disclaimer stating that pricing is generated from standard rate tables, and final pricing remains subject to review, calculation, and final confirmation by EverHome Experts upon site inspection.
+   - A clear disclaimer stating that pricing is generated from standard rate tables, and final pricing remains subject to review, calculation, and final confirmation by NR Property Services upon site inspection.
 
 6. CRITICAL RULE (Pricing Accuracy & Unit Preservation):
    - Always call the calculate_invoice() tool to obtain pricing components. Never invent, estimate, or manually alter pricing numbers.

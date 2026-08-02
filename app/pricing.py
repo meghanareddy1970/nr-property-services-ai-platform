@@ -1,4 +1,4 @@
-"""Production Pricing Engine for EverHome Experts platform.
+"""Production Pricing Engine for NR Property Services platform.
 
 Calculates itemized line item charges, base fees, labor costs, travel costs, extra charges,
 discounts, tax (VAT), and totals across all service categories.

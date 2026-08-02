@@ -22,7 +22,7 @@
     "whatsapp_title": "Schreiben Sie uns auf WhatsApp"
   },
   "footer": {
-    "trusted_partner": "Ihr zuverlässiger Partner für professionelle Umzüge, Reinigung, Küchenmontage, Malerarbeiten, Sanitär- und Handwerkerdienstleistungen in Berlin und Deutschland.",
+    "trusted_partner": "Ihr zuverlässiger Partner für professionelle Umzüge, Küchenmontage, Malerarbeiten, Sanitär, Reinigung und Handwerkerdienstleistungen in Berlin und Deutschland.",
     "quick_links": "Schnelllinks",
     "our_services": "Unsere Leistungen",
     "contact_info": "Kontaktinformationen",
@@ -30,10 +30,12 @@
     "get_instant_estimate": "Sofortangebot Einholen"
   },
   "home": {
-    "page_title": "Umzugs- & Handwerkerservice in Berlin | EverHome Experts",
-    "location_badge": "Berlin & Metropolregion",
-    "hero_headline": "Umzugs- & Handwerkerservice in Berlin",
-    "hero_subheadline": "Schnell. Zuverlässig. Transparente Preise.",
+    "page_title": "NR Property Services - Professionelle Umzugs-, Handwerks-, Renovierungs- & Wartungsdienste in Berlin",
+    "service_line": "UMZUG • HANDWERKER • RENOVIERUNG • WARTUNG",
+    "hero_headline_1": "Zuverlässige Hilfe.",
+    "hero_headline_2": "Bei jedem Schritt.",
+    "hero_supporting_1": "Professionelle Dienstleistungen in Berlin und Umgebung.",
+    "hero_supporting_2": "",
     "get_free_quote": "Kostenloses Angebot",
     "whatsapp_us": "WhatsApp Kontakt",
     "trust": {
@@ -43,7 +45,7 @@
       "no_surprises": "Keine Überraschungen",
       "same_day": "Gleicher Tag Service",
       "express_crew": "Express-Team",
-      "happy_customers": "500+ Kunden",
+      "happy_customers": "3.000+ Kunden",
       "happy_clients": "Zufriedene Kunden"
     },
     "calculator": {
@@ -55,11 +57,11 @@
     "expertise": {
       "tag": "Unsere Expertise",
       "title": "Umfassende Leistungen für Heim & Gewerbe",
-      "subtitle": "Garantierte Ausführungsqualität, geprüftes Personal und transparente Preise."
+      "subtitle": "Garantierte Ausführungsqualität, geschultes Personal und transparente Preise."
     },
     "services": {
       "moving_title": "Umzug & Transport",
-      "moving_desc": "Komplettservice für Privat- und Gewerbeumzüge, Verpackung, Beladung und Fernumzüge deutschlandweit.",
+      "moving_desc": "Komplettservice für Privat- und Gewerbeumzüge inklusive professioneller Verpackung, Beladung, sicherem Transport und Fernumzügen deutschlandweit.",
       "moving_link": "Umzugsangebot Anfordern",
       "cleaning_title": "Professionelle Reinigung",
       "cleaning_desc": "Grundreinigung, Endreinigung bei Auszug und regelmäßige Objektpflege.",
@@ -84,7 +86,7 @@
     }
   },
   "services_page": {
-    "page_title": "Professionelle Umzugs- & Heimdienstleistungen in Berlin | EverHome Experts",
+    "page_title": "Professionelle Umzugs- & Heimdienstleistungen in Berlin | NR Property Services",
     "header_title": "Unsere Professionellen Dienstleistungen",
     "header_subtitle": "Transparente Festpreise, zertifizierte Handwerker und vollständige Haftpflichtabdeckung.",
     "get_custom_estimate": "Individuelles Angebot Einholen",
@@ -129,20 +131,36 @@
       "feat4": "Vermieter-Übergabestandard garantiert"
     },
     "plumbing_electrical": {
-      "title": "Sanitär- & Elektro-Handwerkerdienste",
-      "desc": "Schnell reagierender Handwerkerservice für kleinere Haushaltsreparaturen und Installationen.",
-      "feat1": "Armaturentausch, Leckbereinigung und Siphon-Reinigung",
-      "feat2": "Montage von Lampen, Deckenleuchten und Kronleuchtern",
-      "feat3": "Wechsel von Steckdosen, Lichtschaltern und Dimmern",
-      "feat4": "Notfallbereitschaft in ganz Berlin"
+      "title": "Sanitär- & Elektro-Reparaturen",
+      "desc": "Schneller Handwerkerservice für kleinere Haushaltsreparaturen und Installationen.",
+      "feat1": "Armaturenaustausch, Leckagereparatur und Siphonreinigung",
+      "feat2": "Lampen-, Deckenleuchten- und Kronleuchtermontage",
+      "feat3": "Steckdosen-, Schalter- und Dimmeraustausch",
+      "feat4": "Notdienstbereitschaft in ganz Berlin"
+    },
+    "plumbing": {
+      "title": "Sanitär- & Installateurarbeiten",
+      "desc": "Schnelle Sanitärlösungen für Reparaturen im Haushalt, Leckagen und Armaturenmontage.",
+      "feat1": "Wasserhahn- und Armaturenaustausch",
+      "feat2": "Siphon-Entstopfung und Rohrreinigung",
+      "feat3": "Anschluss von Wasch- und Spülmaschinen",
+      "feat4": "Notfall-Reparaturen in ganz Berlin"
+    },
+    "electrical": {
+      "title": "Elektroarbeiten & Lampenmontage",
+      "desc": "Zuverlässiger Elektrik-Handwerkerservice für sichere Installationen im Haushalt.",
+      "feat1": "Montage von Lampen, Deckenleuchten und Kronleuchtern",
+      "feat2": "Austausch von Steckdosen, Schaltern und Dimmern",
+      "feat3": "Fachgerechter Anschluss von Küchengeräten",
+      "feat4": "Fehlersuche und Notfall-Elektroreparaturen"
     }
   },
   "about": {
-    "page_title": "Über uns - EverHome Experts",
-    "header_title": "Über EverHome Experts",
+    "page_title": "Über uns - NR Property Services",
+    "header_title": "Über NR Property Services",
     "header_subtitle": "Moderne Heimdienstleistungen mit KI-gestützter Effizienz und höchster Handwerksqualität.",
     "story_title": "Wer Wir Sind",
-    "story_p1": "EverHome Experts ist ein Berliner Dienstleistungsunternehmen mit einem klaren Versprechen: Zuverlässige, hochwertige Umzüge, Reinigungen, Montagen, Malerarbeiten und Handwerkerdienste bei vollständiger Preistransparenz.",
+    "story_p1": "NR Property Services ist ein Berliner Dienstleistungsunternehmen mit einem klaren Versprechen: Zuverlässige, hochwertige Umzüge, Reinigungen, Montagen, Malerarbeiten und Handwerkerdienste bei vollständiger Preistransparenz.",
     "story_p2": "Wir glauben, dass Unterstützung im Haushalt ohne endloses Telefonieren oder versteckte Kosten funktionieren muss. Durch die Kombination von qualifizierten Handwerkern vor Ort mit intelligenter KI-Ablaufsteuerung bieten wir schnelle Festpreisangebote und pünktliche Terminplanung.",
     "values_title": "Warum Kunden Uns Vertrauen",
     "val1_title": "Transparente Festpreise",
@@ -153,11 +171,11 @@
     "val3_desc": "Unser Multi-Agenten-System garantiert die optimale Personalzuordnung und Routenplanung für pünktliche Ankünfte."
   },
   "contact": {
-    "page_title": "Kontakt - EverHome Experts",
+    "page_title": "Kontakt - NR Property Services",
     "header_title": "Kontakt Aufnehmen",
     "header_subtitle": "Haben Sie Fragen oder benötigen Sie Hilfe? Erreichen Sie unser Berliner Support-Team.",
     "phone": "Telefonischer Support",
-    "phone_sub": "Mo-Sa: 08:00 - 20:00 Uhr",
+    "phone_sub": "Mo-So: 07:00 - 20:00 Uhr",
     "whatsapp": "WhatsApp Support",
     "whatsapp_sub": "Schnellste Antwort bei dringenden Anfragen",
     "whatsapp_btn": "Auf WhatsApp Chatten ({phone})",
@@ -170,7 +188,7 @@
     "map": "Standort- & Einsatzgebietskarte"
   },
   "instant_quote": {
-    "page_title": "Sofortangebot - EverHome Experts",
+    "page_title": "Sofortangebot - NR Property Services",
     "header_title": "Sofort-Preisrechner",
     "result_title": "Sofort-Kostenberechnung",
     "header_subtitle": "Erhalten Sie ein sofortiges Festpreisangebot für Umzug, Reinigung, Küchenmontage, Malerarbeiten oder Handwerkerdienste.",
@@ -189,13 +207,13 @@
     "elevator": "Aufzug Vorhanden?",
     "fragile_items": "Empfindliche Gegenstände?",
     "property_size": "Wohnfläche (qm)",
-    "deep_cleaning": "Intensiv-Grundreinigung?",
+    "deep_cleaning": "Grundreinigung",
     "kitchen_length": "Küchenlänge (Meter)",
-    "custom_kitchen": "Maß- / IKEA-Küche?",
+    "custom_kitchen": "Marke / Sonderanfertigung",
     "old_removal": "Altküchen-Demontage?",
     "furniture_items": "Anzahl Möbelstücke",
     "large_items": "Große Schränke / Schwere Teile",
-    "rooms_to_paint": "Anzahl zu streichender Räume",
+    "rooms_to_paint": "Anzahl der Räume",
     "wall_repairs": "Wandreparaturen / Spachteln nötig?",
     "problem_desc": "Problembeschreibung",
     "emergency": "Notfall / Eilauftrag?",
@@ -231,7 +249,7 @@
   "service_options": {
     "moving": "🚛 Umzug & Transport",
     "cleaning": "🧹 Professionelle Reinigung",
-    "kitchen": "🍳 Küchenmontage",
+    "kitchen": "🛠️ Küchenmontage",
     "furniture": "🪑 Möbelmontage",
     "painting": "🎨 Malerarbeiten",
     "plumbing": "🔧 Sanitär",

@@ -1,4 +1,4 @@
-"""Internationalization (i18n) Foundation Module for EverHome Experts."""
+"""Internationalization (i18n) Foundation Module for NR Property Services."""
 
 import json
 from pathlib import Path

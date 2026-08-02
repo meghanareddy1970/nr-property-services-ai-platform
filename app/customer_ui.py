@@ -1,4 +1,4 @@
-"""Customer Website Router module for EverHome Experts platform.
+"""Customer Website Router module for NR Property Services platform.
 
 Provides Jinja2 HTML routes for Home, Services, About Us, Contact, Instant Quote,
 HTMX Live Calculation, Google Maps Places Autocomplete integration, RoutingService integration,
@@ -17,6 +17,7 @@ from fastapi.templating import Jinja2Templates
 
 from app.business_config import BusinessInfoProxy, get_business_config
 from app.i18n import get_i18n, jinja_current_lang, jinja_supported_languages, jinja_t
+from app.email_service import send_booking_notification
 from app.pricing import calculate_pricing_breakdown
 from app.routing_service import RoutingError, RoutingService
 from app.tools import save_booking
@@ -138,14 +139,23 @@ def contact_page(request: Request) -> HTMLResponse:
 
 # --- 5. Instant Quote Page ---
 @router.get("/instant-quote", response_class=HTMLResponse)
-def instant_quote_page(request: Request, service: str = "Moving") -> HTMLResponse:
-    """Renders the Instant Quote page."""
+def instant_quote_page(
+    request: Request,
+    service: str = "Moving",
+    customer_name: str = "",
+    phone_number: str = "",
+    email: str = "",
+) -> HTMLResponse:
+    """Renders the detailed quotation request page."""
     return templates.TemplateResponse(
         request=request,
         name="instant_quote.html",
         context={
             "active_page": "quote",
             "selected_service": service,
+            "customer_name": customer_name,
+            "phone_number": phone_number,
+            "email": email,
             "booking_success": False,
             "google_maps_api_key": get_maps_api_key(),
         },
@@ -274,7 +284,7 @@ def calculate_instant_quote(
     }
 
     whatsapp_text = (
-        f"Hello EverHome Experts! I would like to confirm my quotation:\n"
+        f"Hello NR Property Services! I would like to confirm my quotation:\n"
         f"Customer: {customer_name}\n"
         f"Service: {service_type}\n"
         f"Preferred Date: {preferred_date}\n"
@@ -298,23 +308,65 @@ def calculate_instant_quote(
     )
 
 
-# --- 7. Booking Submission Endpoint ---
 @router.post("/instant-quote/book", response_class=HTMLResponse)
-def submit_booking_from_quote(
-    request: Request,
-    customer_name: str = Form(...),
-    phone_number: str = Form(...),
-    email: str = Form(""),
-    service_type: str = Form("Moving"),
-    preferred_date: str = Form("Tomorrow"),
-    additional_notes: str = Form(""),
-    details_json: str = Form("{}"),
-) -> Response:
-    """Submits a customer booking directly to SQLite database bookings.db."""
+async def submit_booking_from_quote(request: Request) -> Response:
+    """Submits a customer quotation request directly to SQLite database bookings.db."""
+    form_data = await request.form()
+    
+    customer_name = str(form_data.get("customer_name") or form_data.get("name") or "Valued Customer")
+    phone_number = str(form_data.get("phone_number") or form_data.get("customer_phone") or "")
+    email = str(form_data.get("email") or form_data.get("customer_email") or "")
+    service_type = str(form_data.get("service_type") or form_data.get("service_name") or "Moving")
+    preferred_date = str(form_data.get("preferred_date") or "Flexible / As Soon As Possible")
+    additional_notes = str(form_data.get("additional_notes") or form_data.get("notes") or "")
+    details_json_str = str(form_data.get("details_json") or "{}")
+
     try:
-        service_details = json.loads(details_json) if details_json else {}
+        service_details = json.loads(details_json_str) if details_json_str and details_json_str != "{}" else {}
     except Exception:
         service_details = {}
+
+    if not service_details:
+        if service_type == "Moving":
+            if form_data.get("from_address"): service_details["from_address"] = str(form_data.get("from_address"))
+            if form_data.get("to_address"): service_details["to_address"] = str(form_data.get("to_address"))
+            if form_data.get("moving_furniture_quantity"): service_details["furniture_quantity"] = str(form_data.get("moving_furniture_quantity"))
+            
+            from_fl = form_data.get("from_floors")
+            to_fl = form_data.get("to_floors")
+            if from_fl is not None or to_fl is not None:
+                service_details["from_floors"] = int(from_fl or 0)
+                service_details["to_floors"] = int(to_fl or 0)
+                service_details["number_of_floors"] = max(int(from_fl or 0), int(to_fl or 0))
+            elif form_data.get("number_of_floors"):
+                service_details["number_of_floors"] = str(form_data.get("number_of_floors"))
+
+            from_el = form_data.get("from_elevator")
+            to_el = form_data.get("to_elevator")
+            if from_el or to_el:
+                service_details["from_elevator"] = str(from_el or "Yes")
+                service_details["to_elevator"] = str(to_el or "Yes")
+                service_details["elevator_available"] = "Yes" if (from_el == "Yes" or to_el == "Yes") else "No"
+            elif form_data.get("elevator_available"):
+                service_details["elevator_available"] = str(form_data.get("elevator_available"))
+        elif service_type == "Cleaning":
+            if form_data.get("cleaning_property_address"): service_details["property_address"] = str(form_data.get("cleaning_property_address"))
+            if form_data.get("property_size"): service_details["property_size"] = str(form_data.get("property_size"))
+            if form_data.get("cleaning_type"): service_details["cleaning_type"] = str(form_data.get("cleaning_type"))
+        elif service_type == "Kitchen Installation":
+            if form_data.get("installation_address"): service_details["installation_address"] = str(form_data.get("installation_address"))
+            if form_data.get("kitchen_brand"): service_details["kitchen_brand"] = str(form_data.get("kitchen_brand"))
+            if form_data.get("kitchen_dimensions"): service_details["kitchen_dimensions"] = str(form_data.get("kitchen_dimensions"))
+        elif service_type == "Furniture Assembly":
+            if form_data.get("assembly_address"): service_details["assembly_address"] = str(form_data.get("assembly_address"))
+            if form_data.get("assembly_furniture_quantity"): service_details["furniture_quantity"] = str(form_data.get("assembly_furniture_quantity"))
+        elif service_type == "Painting":
+            if form_data.get("painting_property_address"): service_details["property_address"] = str(form_data.get("painting_property_address"))
+            if form_data.get("number_of_rooms"): service_details["number_of_rooms"] = str(form_data.get("number_of_rooms"))
+            if form_data.get("ceiling_painting"): service_details["ceiling_painting"] = str(form_data.get("ceiling_painting"))
+        elif service_type in ["Plumbing", "Electrical"]:
+            if form_data.get("handyman_property_address"): service_details["property_address"] = str(form_data.get("handyman_property_address"))
+            if form_data.get("problem_description"): service_details["problem_description"] = str(form_data.get("problem_description"))
 
     res = save_booking(
         customer_name=customer_name,
@@ -327,6 +379,29 @@ def submit_booking_from_quote(
     )
 
     booking_id = res.get("booking_id", res.get("booking", {}).get("id"))
+
+    # Attempt email notification dispatch (non-blocking, errors logged inside send_booking_notification)
+    try:
+        pricing_breakdown = calculate_pricing_breakdown(
+            service_type=service_type,
+            details=service_details,
+        )
+        total_price = pricing_breakdown.total
+    except Exception:
+        total_price = None
+
+    booking_payload = {
+        "booking_id": booking_id,
+        "customer_name": customer_name,
+        "phone_number": phone_number,
+        "email": email if email.strip() else None,
+        "service_type": service_type,
+        "preferred_date": preferred_date,
+        "service_details": service_details,
+        "additional_notes": additional_notes,
+        "total_price": total_price,
+    }
+    send_booking_notification(booking_payload)
 
     return templates.TemplateResponse(
         request=request,

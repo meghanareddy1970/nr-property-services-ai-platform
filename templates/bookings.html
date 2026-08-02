@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Bookings Management - EverHome Experts{% endblock %}
+{% block title %}Bookings Management - NR Property Services{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -22,11 +22,13 @@
 
         <div class="col-md-4">
             <select name="status" class="form-select">
-                <option value="">-- Filter by Status (All) --</option>
+                <option value="Active" {% if status_filter == 'Active' or not status_filter %}selected{% endif %}>Active</option>
+                <option value="All" {% if status_filter == 'All' %}selected{% endif %}>All</option>
                 <option value="Pending" {% if status_filter == 'Pending' %}selected{% endif %}>Pending</option>
                 <option value="Confirmed" {% if status_filter == 'Confirmed' %}selected{% endif %}>Confirmed</option>
                 <option value="In Progress" {% if status_filter == 'In Progress' %}selected{% endif %}>In Progress</option>
                 <option value="Completed" {% if status_filter == 'Completed' %}selected{% endif %}>Completed</option>
+                <option value="Archived" {% if status_filter == 'Archived' %}selected{% endif %}>Archived</option>
             </select>
         </div>
 
@@ -65,9 +67,13 @@
                     <td>{{ b.assigned_workers or '<span class="text-muted">Unassigned</span>'|safe }}</td>
                     <td>{{ b.assigned_vehicle or '<span class="text-muted">Unassigned</span>'|safe }}</td>
                     <td>
+                        {% if b.is_archived %}
+                        <span class="badge bg-secondary">Archived</span>
+                        {% else %}
                         <span class="badge {% if b.status == 'Completed' %}bg-success{% elif b.status == 'In Progress' %}bg-info text-dark{% elif b.status == 'Confirmed' %}bg-primary{% else %}bg-warning text-dark{% endif %}">
                             {{ b.status }}
                         </span>
+                        {% endif %}
                     </td>
                     <td>
                         <span class="badge {% if b.payment_status == 'Paid' %}bg-success{% else %}bg-warning text-dark{% endif %}">

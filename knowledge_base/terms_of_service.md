@@ -1,3 +1,3 @@
-# EverHome Experts - Terms of Service
+# NR Property Services - Terms of Service
 
-This document contains legal terms, customer responsibilities, payment terms, and conditions of service for EverHome Experts.
+This document contains legal terms, customer responsibilities, payment terms, and conditions of service for NR Property Services.

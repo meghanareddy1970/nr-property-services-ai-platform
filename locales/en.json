@@ -22,7 +22,7 @@
     "whatsapp_title": "Chat with us on WhatsApp"
   },
   "footer": {
-    "trusted_partner": "Your trusted partner for professional moving, cleaning, kitchen assembly, painting, plumbing, and handyman services across Berlin and Germany.",
+    "trusted_partner": "Your trusted partner for professional moving, kitchen installation, painting, plumbing, cleaning and handyman services across Berlin and Germany.",
     "quick_links": "Quick Links",
     "our_services": "Our Services",
     "contact_info": "Contact Info",
@@ -30,10 +30,12 @@
     "get_instant_estimate": "Get Instant Estimate"
   },
   "home": {
-    "page_title": "Moving & Handyman Services in Berlin | EverHome Experts",
-    "location_badge": "Berlin & Greater Metropolitan Area",
-    "hero_headline": "Moving & Handyman Services in Berlin",
-    "hero_subheadline": "Fast. Reliable. Transparent Pricing.",
+    "page_title": "NR Property Services - Professional Moving, Handyman, Renovation & Maintenance",
+    "service_line": "MOVING • HANDYMAN • RENOVATION • MAINTENANCE",
+    "hero_headline_1": "Reliable Help.",
+    "hero_headline_2": "Every Step of the Way.",
+    "hero_supporting_1": "Professional services in Berlin and surrounding areas.",
+    "hero_supporting_2": "",
     "get_free_quote": "Get Free Quote",
     "whatsapp_us": "WhatsApp Us",
     "trust": {
@@ -43,7 +45,7 @@
       "no_surprises": "No Surprises",
       "same_day": "Same Day Service",
       "express_crew": "Express Crew",
-      "happy_customers": "500+ Customers",
+      "happy_customers": "3,000+ Customers",
       "happy_clients": "Happy Clients"
     },
     "calculator": {
@@ -55,16 +57,16 @@
     "expertise": {
       "tag": "Our Expertise",
       "title": "Comprehensive Services for Home & Business",
-      "subtitle": "High quality workmanship, verified staff, and transparent pricing guaranteed."
+      "subtitle": "High quality workmanship, trained staff, and transparent pricing guaranteed."
     },
     "services": {
       "moving_title": "Moving & Relocation",
-      "moving_desc": "Full-service residential and commercial moving, packing, loading, and long-distance transportation across Germany.",
+      "moving_desc": "End-to-end residential and commercial relocation services, including professional packing, loading, secure transport, and long-distance moves anywhere in Germany.",
       "moving_link": "Get Moving Quote",
       "cleaning_title": "Professional Cleaning",
       "cleaning_desc": "Deep cleaning, end-of-tenancy turnover cleaning, and regular residential property maintenance.",
       "cleaning_link": "Get Cleaning Quote",
-      "kitchen_title": "Kitchen Assembly",
+      "kitchen_title": "Kitchen Installation",
       "kitchen_desc": "Expert assembly for IKEA and custom kitchens, worktop cutting, sink connections, and appliance mounting.",
       "kitchen_link": "Get Kitchen Quote",
       "furniture_title": "Furniture Assembly",
@@ -84,7 +86,7 @@
     }
   },
   "services_page": {
-    "page_title": "Professional Home & Moving Services in Berlin | EverHome Experts",
+    "page_title": "Professional Home & Moving Services in Berlin | NR Property Services",
     "header_title": "Our Professional Services",
     "header_subtitle": "Transparent fixed rates, certified technicians, and full liability coverage.",
     "get_custom_estimate": "Get Custom Estimate",
@@ -121,7 +123,7 @@
       "feat4": "Disassembly and reassembly during home relocations"
     },
     "painting": {
-      "title": "Interior Painting & Renovation",
+      "title": "Painting & Renovation",
       "desc": "Refresh your living space with professional wall painting, ceiling coats, and apartment handover prep.",
       "feat1": "High-grade wall and ceiling interior painting",
       "feat2": "Hole filling, wall plastering, and drywall smoothing",
@@ -135,14 +137,30 @@
       "feat2": "Lamps, ceiling lights, and chandelier installation",
       "feat3": "Power socket, light switch, and dimmer replacement",
       "feat4": "Emergency repair availability across Berlin"
+    },
+    "plumbing": {
+      "title": "Plumbing Services",
+      "desc": "Quick-response plumbing solutions for minor household repairs, leaks, and fixture installations.",
+      "feat1": "Faucet replacement and tap installation",
+      "feat2": "Siphon unclogging and drain maintenance",
+      "feat3": "Washing machine and dishwasher plumbing connection",
+      "feat4": "Emergency pipe and leak repairs across Berlin"
+    },
+    "electrical": {
+      "title": "Electrical Services",
+      "desc": "Certified electrical handyman services for safe, reliable home fixture installations.",
+      "feat1": "Lamps, ceiling lights, and chandelier mounting",
+      "feat2": "Power socket, dimmer, and light switch replacement",
+      "feat3": "Kitchen appliance electrical connection",
+      "feat4": "Troubleshooting and emergency electrical repairs"
     }
   },
   "about": {
-    "page_title": "About Us - EverHome Experts",
-    "header_title": "About EverHome Experts",
-    "header_subtitle": "Modernizing home services with AI-driven efficiency and exceptional craft.",
-    "story_title": "Who We Are",
-    "story_p1": "EverHome Experts is a Berlin-based home services company built on a single promise: delivering reliable, high-quality moving, cleaning, assembly, painting, and handyman services with complete pricing transparency.",
+    "page_title": "About Us - NR Property Services",
+    "header_title": "About NR Property Services",
+    "header_subtitle": "Delivering reliable, transparent, and professional moving and handyman services across Berlin since day one.",
+    "story_title": "Our Story & Philosophy",
+    "story_p1": "NR Property Services is a Berlin-based home services company built on a single promise: delivering reliable, high-quality moving, cleaning, assembly, painting, and handyman services with complete pricing transparency.",
     "story_p2": "We believe getting help with your home shouldn't involve endless back-and-forth phone calls or surprise fees. By combining certified local tradespeople with advanced AI workflow automation, we provide fast, fixed-rate estimations and seamless scheduling for every client.",
     "values_title": "Why Customers Trust Us",
     "val1_title": "Transparent Fixed Rates",
@@ -153,11 +171,11 @@
     "val3_desc": "Our multi-agent scheduling system ensures optimal worker assignment and route planning for punctual arrivals."
   },
   "contact": {
-    "page_title": "Contact Us - EverHome Experts",
+    "page_title": "Contact Us - NR Property Services",
     "header_title": "Get in Touch",
     "header_subtitle": "Have questions or need assistance? Reach out to our Berlin support team.",
     "phone": "Phone Support",
-    "phone_sub": "Mon-Sat: 8:00 AM - 8:00 PM",
+    "phone_sub": "Mon-Sun: 7:00 AM - 8:00 PM",
     "whatsapp": "WhatsApp Support",
     "whatsapp_sub": "Fastest response for urgent inquiries",
     "whatsapp_btn": "Chat on WhatsApp ({phone})",
@@ -170,10 +188,10 @@
     "map": "Location & Operations Map"
   },
   "instant_quote": {
-    "page_title": "Instant Quote - EverHome Experts",
+    "page_title": "Instant Quote - NR Property Services",
     "header_title": "Instant Price Estimator",
     "result_title": "Instant Quotation Estimate",
-    "header_subtitle": "Get an immediate fixed-rate estimate for moving, cleaning, kitchen assembly, painting, or handyman services.",
+    "header_subtitle": "Get an immediate fixed-rate estimate for moving, cleaning, kitchen installation, painting, or handyman services.",
     "step1_title": "1. Enter Service Details",
     "category": "Select Service Category",
     "customer_info": "Customer Information",
@@ -189,13 +207,13 @@
     "elevator": "Elevator Available?",
     "fragile_items": "Fragile Items?",
     "property_size": "Property Size (sqm)",
-    "deep_cleaning": "Deep Cleaning?",
+    "deep_cleaning": "Deep Cleaning",
     "kitchen_length": "Kitchen Length (Meters)",
-    "custom_kitchen": "Custom / IKEA Kitchen?",
+    "custom_kitchen": "Brand / Custom",
     "old_removal": "Old Kitchen Removal?",
     "furniture_items": "Number of Furniture Items",
     "large_items": "Large Wardrobes / Heavy Items",
-    "rooms_to_paint": "Number of Rooms to Paint",
+    "rooms_to_paint": "Number of Rooms",
     "wall_repairs": "Wall Repairs / Hole Filling needed?",
     "problem_desc": "Problem Description",
     "emergency": "Emergency / Urgent Service?",
@@ -231,9 +249,9 @@
   "service_options": {
     "moving": "🚛 Moving & Relocation",
     "cleaning": "🧹 Professional Cleaning",
-    "kitchen": "🍳 Kitchen Assembly",
+    "kitchen": "🛠️ Kitchen Installation",
     "furniture": "🪑 Furniture Assembly",
-    "painting": "🎨 Interior Painting",
+    "painting": "🎨 Painting",
     "plumbing": "🔧 Plumbing",
     "electrical": "⚡ Electrical"
   },
